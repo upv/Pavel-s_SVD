@@ -15,7 +15,8 @@ def svd(a, rank):
 ```
 
 - `a` is a `torch.Tensor` of shape `(m, n)`, float32/float64/complex64/complex128, already on
-  the device you asked for (`--device`). Do not modify it in place.
+  the device you asked for (`--device`). Do not modify it in place: `svdlab` compares the
+  input before and after the call and fails the case if it changed (use `a.clone()`).
 - `rank` is how many singular triplets are needed. It equals `min(m, n)` for a full SVD and
   is smaller for the low-rank cases.
 - Return `U (m, k)`, `s (k,)` descending and non-negative, `Vh (k, n)` with `k >= rank`.
@@ -29,6 +30,7 @@ def svd(a, rank):
 ```text
 python -m svdlab check METHOD [METHOD ...] [options]
 python -m svdlab list
+python -m svdlab new [my_svd.py]      # write the minimal template (svdlab/template.py) to start from
 ```
 
 A METHOD is one of:
@@ -54,7 +56,12 @@ A METHOD is one of:
 | `--gpu-check` | Run on CPU and on the GPU. A case passes when both runs are `ok`, the outputs are on the GPU and the singular values agree |
 
 Exit codes: 0 when every case of every checked method is `ok`; 1 when one fails; 2 when a
-method cannot be loaded or built (missing file, missing function, compiler error).
+method cannot be loaded or built (missing file, missing function, compiler error) or the
+device cannot be used (`--device cuda` or `--gpu-check` without a visible GPU).
+
+On a terminal, the case that is running is shown while it runs, with an estimate of the
+timing phase when it will take more than a couple of seconds. Notebooks and logs only get
+the finished lines.
 
 ## 3. Replacing one step of an existing SVD
 
@@ -75,7 +82,7 @@ implementations (no vendor factorization), run on CPU and GPU, real and complex:
 | `solve_lower(l, b)`, `solve_upper(u, b)` | Triangular solves |
 | `random_sketch(a, columns, seed)` | Gaussian test matrix for randomized methods |
 | `complete_basis(q, size)` | Extends orthonormal columns |
-| `svd(a, algorithm, rank)` | Any of the 16 repository SVDs (`blocks.ALGORITHMS`) |
+| `svd(a, algorithm, rank)` | Any of the 17 repository SVDs (`blocks.ALGORITHMS`) |
 | `torch_svd(a, rank)` | Library SVD |
 
 `svdlab.recipes` assembles them into complete SVDs. Every step is a keyword argument:
@@ -161,6 +168,12 @@ of the exact rounded input. The tolerance is `tol = 100 · eps(dtype) · max(m, 
 - Truncated SVD: orthogonality `<= tol` and residual `<= 1.05 ×` the optimal rank-k
   residual (`tail×`).
 - Values only: largest singular value error `<= tol · σ₁`.
+- In every mode the input matrix must be unchanged after the call.
+
+Every `FAIL` line is followed by a `↳` line with each check that failed, its value and its
+limit (also the `why` column of the rows and the CSV). Some common mistakes get a hint:
+singular values in ascending order, the third output being `V` instead of `Vh = V.mH`,
+`U` and `Vh` swapped, and a modified input.
 
 Timing is the median of `--repeat` calls after `--warmup` calls, with the input already on
 the device; on the GPU the device is synchronized around each call and CUDA-event time and
@@ -184,9 +197,10 @@ The native tests are skipped, with the reason printed, when build tools are miss
 | `Python headers ... Python.h` missing | `sudo apt install python3-dev` (needed for C++/CUDA builds; on recent torch also for Triton, which some GPU matrix products use) |
 | `ninja` missing | `pip install ninja` in the same environment |
 | `nvcc` missing | Install the CUDA toolkit or `export CUDA_HOME=/usr/local/cuda` |
-| `requested but torch.cuda.is_available() is False` | CPU-only torch build; install the CUDA build of PyTorch |
+| `torch sees no CUDA/ROCm GPU here` | CPU-only machine or CPU-only torch build; run on the GPU host or install the CUDA build of PyTorch |
 | `output_device` is `cpu` on a GPU run | The method moved data to the host; keep the computation on `a.device` |
-| A slow Python loop on the full set | Start with `--quick` or `--case NAME`, then the full set |
+| A slow Python loop on the full set | Start with `--quick`, `--case NAME` and `--repeat 1`, then the full set |
+| `mine`, `lab.randomized`, `lab.jacobi` in `svdlab list` | They come from the separate [algorithm laboratory](ALGORITHM_LABORATORY.md); you do not need them to check your own SVD |
 
 ## 9. Going deeper
 

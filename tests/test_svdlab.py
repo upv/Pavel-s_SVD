@@ -164,6 +164,63 @@ class Files(unittest.TestCase):
         quiet(main, [*args, good, '--csv', str(csv)])
         self.assertIn('gaussian_tall', csv.read_text())
 
+    def test_fail_lines_say_why(self):
+        body = 'import torch\ndef svd(a, rank):\n    u, s, vh = torch.linalg.svd(a, full_matrices=False)\n'
+        cases = [c for c in QUICK_SUITE if c['name'] == 'gaussian_tall']
+        run = lambda fn: check(fn, cases, device=DEVICE, repeat=1, warmup=0, verbose=False)[0]
+        row = run(load_file(self.write(body + '    return u.flip(1), s.flip(0), vh.flip(0)\n', 'ascending.py')))
+        self.assertFalse(row['ok'])
+        self.assertIn('ascending', row['why'])
+        row = run(load_file(self.write(body + '    return u, s, vh.mH\n', 'vee.py')))
+        self.assertFalse(row['ok'])
+        self.assertIn('Vh = V.mH', row['why'])
+        row = run(load_file(self.write(body + '    return u + 1e-3, s, vh\n', 'skewed.py')))
+        self.assertIn('U not orthonormal', row['why'])
+        row = run(load_file(self.write(body + '    a.mul_(2)\n    return u, s, vh\n', 'inplace.py')))
+        self.assertFalse(row['ok'])
+        self.assertIn('in place', row['why'])
+        self.assertEqual(run('torch')['why'], '')
+        code, out = quiet(main, ['check', '--quick', '--case', 'gaussian_tall', '--repeat', '1', '--device', DEVICE,
+                                 str(self.write(body + '    return u, s.flip(0), vh\n', 'flipped.py'))])
+        self.assertEqual(code, 1)
+        self.assertIn('↳ s is ascending', out)
+
+    def test_wide_vh_shape_error_names_the_mistake(self):
+        fn = load_file(self.write('import torch\ndef svd(a, rank):\n'
+                                  '    u, s, vh = torch.linalg.svd(a, full_matrices=False)\n    return u, s, vh.mH\n',
+                                  'vee_wide.py'))
+        row = check(fn, [c for c in QUICK_SUITE if c['name'] == 'gaussian_wide'], device=DEVICE, repeat=1,
+                    warmup=0, verbose=False)[0]
+        self.assertIn('return Vh = V.mH', row['error'])
+
+    @unittest.skipIf(torch.cuda.is_available(), 'needs a machine without a GPU')
+    def test_cuda_without_gpu_is_one_line(self):
+        for extra in (['--device', 'cuda'], ['--gpu-check']):
+            code, out = quiet(main, ['check', '--quick', 'torch', *extra])
+            self.assertEqual(code, 2)
+            self.assertIn('torch sees no CUDA/ROCm GPU', out)
+            self.assertNotIn('Traceback', out)
+        code, out = quiet(main, ['check', '--quick', 'torch', '--device', 'gpu'])
+        self.assertEqual(code, 2)
+        self.assertIn('Unknown device', out)
+
+    def test_new_writes_the_template(self):
+        target = Path(tempfile.mkdtemp()) / 'mine.py'
+        code, out = quiet(main, ['new', str(target)])
+        self.assertEqual(code, 0, out)
+        self.assertEqual(quiet(main, ['new', str(target)])[0], 2)       # never overwrites silently
+        rows = check(load_file(target), QUICK_SUITE, device=DEVICE, repeat=1, warmup=0, verbose=False)
+        self.assertTrue(all(r['ok'] for r in rows), [(r['case'], r['why'], r['error']) for r in rows])
+        self.assertEqual((ROOT / 'examples' / 'minimal_svd.py').read_text(),
+                         (ROOT / 'svdlab' / 'template.py').read_text())
+
+    def test_list_explains_the_names(self):
+        from svdbench.standalone import ALGORITHMS
+        code, out = quiet(main, ['list'])
+        self.assertEqual(code, 0)
+        self.assertIn(f'Repository SVDs ({len(ALGORITHMS)}', out)
+        self.assertIn('Algorithm laboratory', out)
+
     def test_python_example(self):
         from importlib import util
         spec = util.spec_from_file_location('example_my_svd', ROOT / 'examples' / 'my_svd.py')

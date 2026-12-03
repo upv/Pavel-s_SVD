@@ -114,7 +114,7 @@ def complete_basis(q, size):
 
 
 def svd(a, algorithm='jacobi', rank=None, **options):
-    """Any of the 16 repository SVDs (`svdlab.blocks.ALGORITHMS`): U (m, k), s (k,), Vh (k, n)."""
+    """Any of the 17 repository SVDs (`svdlab.blocks.ALGORITHMS`): U (m, k), s (k,), Vh (k, n)."""
     if rank is not None:
         options['rank'] = rank
     options = {k: v for k, v in options.items() if v is not None}

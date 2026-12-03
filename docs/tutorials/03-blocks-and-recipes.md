@@ -67,7 +67,7 @@ What the recipes do, in words:
 | `solve_lower(l, b)`, `solve_upper(u, b)` | triangular, right-hand sides | `X` |
 | `random_sketch(a, columns, seed=0)` | `(m, n)` | Gaussian `(n, columns)` with `a`'s dtype and device |
 | `complete_basis(q, size)` | orthonormal `(m, k)` | `size` orthonormal columns |
-| `svd(a, algorithm, rank=None)` | any | any of the 16 repository SVDs (`blocks.ALGORITHMS`) |
+| `svd(a, algorithm, rank=None)` | any | any of the 17 repository SVDs (`blocks.ALGORITHMS`) |
 | `torch_svd(a, rank=None)` | any | library SVD, as a control |
 
 Blocks marked *tall* raise a `ValueError` on a wide matrix. The recipes factorize the
@@ -271,12 +271,12 @@ rank-10 problems of section 3.5:
 A clear gap after σ₁₀ (the low-rank matrix) needs very few steps. A slowly decaying
 spectrum needs more, and in exchange it costs more time.
 
-## 3.8 The 16 repository SVDs
+## 3.8 The 17 repository SVDs
 
 `blocks.svd(a, algorithm)` and the builtin method names give access to the complete SVDs
 in `svdbench/standalone`: `bidiag_qr, bidiag_dc, jacobi, block_jacobi, qr, tsqr,
 gram_jacobi, gram_dc, polar_qdwh, polar_newton_schulz, polar_halley, polar_polynomial,
-randomized, subspace, block_krylov, lanczos`. They are good references to compare a new
+randomized, subspace, block_krylov, lanczos, polar_cans`. They are good references to compare a new
 method with:
 
 ```bash

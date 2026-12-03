@@ -6,6 +6,7 @@
     python -m svdlab check my_svd.py --compare torch,jacobi --csv results.csv
     python -m svdlab check my_svd.py --gpu-check              # CPU vs GPU: same answers, on the GPU
     python -m svdlab list                                     # builtin methods, blocks, recipes, matrices
+    python -m svdlab new my_svd.py                            # start from the smallest working SVD
 
 A method is a file (.py with a function `svd(a, rank)`, or .cpp/.cu), file.py:function,
 module:function, or a builtin name such as torch or jacobi. Exit code 1 when a checked
@@ -15,7 +16,7 @@ import argparse
 import sys
 import torch
 from . import blocks, recipes
-from .scorecard import SUITES, check, gpu_check, label_of, resolve, save, summary, _number
+from .scorecard import NO_GPU, SUITES, check, gpu_check, label_of, resolve, save, summary, _number
 
 LEGEND = ('recon  = |A - U diag(s) Vh| / |A|          tail× = recon / best possible (truncated cases)\n'
           'σ-rel  = max relative error of the values   orth  = max(|UᴴU - I|, |V Vᴴ - I|) / sqrt(k)\n'
@@ -32,7 +33,26 @@ def _cases(args):
     return cases
 
 
+def _device_problem(args):
+    """One-line reason why the requested device cannot be used, or None."""
+    device = args.device if args.device != 'cpu' or not args.gpu_check else 'cuda:0'
+    try:
+        device = torch.device(device)
+    except RuntimeError:
+        return f'Unknown device {args.device!r}; use cpu, cuda or cuda:N'
+    if device.type == 'cuda':
+        if not torch.cuda.is_available():
+            return NO_GPU.format(device='--gpu-check' if args.gpu_check else f'--device {args.device}')
+        if device.index is not None and device.index >= torch.cuda.device_count():
+            return f'{device} requested, but only {torch.cuda.device_count()} GPU(s) are visible'
+    return None
+
+
 def run_check(args):
+    problem = _device_problem(args)
+    if problem:
+        print(problem, file=sys.stderr)
+        return 2
     torch.set_num_threads(args.threads)
     baselines = [m for item in args.compare for m in item.split(',') if m]
     cases = _cases(args)
@@ -54,9 +74,12 @@ def run_check(args):
                 print(f"{r['method']:<20} {r['case']:<22} {'PASS' if r['passed'] else 'FAIL'} "
                       f"cpu_ok={r['cpu_ok']} gpu_ok={r['gpu_ok']} output={r['output_device']} "
                       f"Δσ/σ1={_number(r['max_singular_value_difference_over_sigma1'])} speedup={speed}"
-                      + (f"  {r['error']}" if r['error'] else ''))
+                      + (f"  {r['error']}" if r['error'] else '')
+                      + (f"\n{'':<20} {'':<22} ↳ {r['why']}" if r.get('why') else ''))
         return 1 if failed else 0
     print(LEGEND, end='\n\n')
+    print(f'{len(methods)} method(s) x {len(cases)} matrices on {args.device}, '
+          f'{args.warmup} warmup + {args.repeat} timed runs each (--quick, --case, --repeat 1 for a faster run)\n')
     rows, checked = [], set()
     for method, fn in methods.items():
         label = label_of(method)
@@ -80,16 +103,36 @@ def run_check(args):
 
 def run_list(_args):
     from svdbench.standalone import ALGORITHMS
-    print('Builtin methods: torch, numpy, mine (algorithm_laboratory/my_algorithm.py), lab.randomized, lab.jacobi')
-    print('Repository SVDs:', ', '.join(ALGORITHMS))
-    print('Recipes (svdlab.recipes:<name>):', ', '.join(recipes.__all__))
-    print('Blocks (svdlab.blocks):', ', '.join(n for n in blocks.__all__ if n != 'ALGORITHMS'))
+    print('Pass any name below to `python -m svdlab check` (as the method or after --compare).\n')
+    print('Library references:  torch, numpy')
+    print(f'Repository SVDs ({len(ALGORITHMS)}, from svdbench/standalone): {", ".join(ALGORITHMS)}')
+    print('Algorithm laboratory (algorithm_laboratory/, a separate tool for tracing one algorithm step by step):')
+    print('  mine            algorithm_laboratory/my_algorithm.py, the file the laboratory notebook edits')
+    print('  lab.randomized  the laboratory\'s randomized SVD')
+    print('  lab.jacobi      the laboratory\'s one-sided Jacobi')
+    print('\nTo build your own SVD from parts (import them in your file):')
+    print('  Recipes (svdlab.recipes:<name>, steps replaceable):', ', '.join(recipes.__all__))
+    print('  Blocks (svdlab.blocks):', ', '.join(n for n in blocks.__all__ if n != 'ALGORITHMS'))
     for name, suite in SUITES.items():
         print(f'\n{name} matrices' + (' (--quick)' if name == 'quick' else ''))
         for c in suite:
             extra = {k: v for k, v in c.items() if k not in ('name', 'm', 'n', 'family', 'dtype')}
             print(f"  {c['name']:<22} {c['m']}x{c['n']:<5} {c['family']:<10} {c.get('dtype', 'float64'):<10} "
                   + ' '.join(f'{k}={v}' for k, v in extra.items()))
+    return 0
+
+
+def run_new(args):
+    from pathlib import Path
+    target = Path(args.file)
+    if target.suffix != '.py':
+        target = target.with_suffix('.py')
+    if target.exists() and not args.force:
+        print(f'{target} already exists; pick another name or pass --force', file=sys.stderr)
+        return 2
+    target.write_text((Path(__file__).parent / 'template.py').read_text())
+    print(f'Wrote {target}. Edit the body of svd(), then run:\n'
+          f'    python -m svdlab check {target} --quick')
     return 0
 
 
@@ -114,6 +157,10 @@ def main(argv=None):
                    help='run on CPU and --device (default cuda:0): outputs on GPU, both ok, same values')
     c.set_defaults(run=run_check)
     sub.add_parser('list', help='builtin methods, blocks, recipes and matrices').set_defaults(run=run_list)
+    n = sub.add_parser('new', help='write a minimal working SVD file to start from')
+    n.add_argument('file', nargs='?', default='my_svd.py')
+    n.add_argument('--force', action='store_true', help='overwrite an existing file')
+    n.set_defaults(run=run_new)
     args = p.parse_args(argv)
     return args.run(args)
 

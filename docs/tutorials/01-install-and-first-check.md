@@ -151,12 +151,14 @@ python -m svdlab check examples/my_svd.py --quick --gpu-check
 The first command runs everything on the GPU (ROCm builds use the same `cuda` spelling).
 The second runs on the CPU and on the GPU and passes a case only when both are correct,
 the results really come back on the GPU and the singular values agree. On a CPU-only
-machine both commands stop with an error saying that torch sees no CUDA device.
+machine both commands stop with a one-line message saying that torch sees no GPU, and
+exit code 2.
 
 ## 1.8 Exit codes
 
 `python -m svdlab check` returns 0 when every case of every checked method is `ok`, 1 when
-a case fails and 2 when a method cannot be loaded or compiled. You can use it as is in CI
+a case fails and 2 when a method cannot be loaded or compiled, or the requested device is
+not there. You can use it as is in CI
 or in a shell script:
 
 ```bash

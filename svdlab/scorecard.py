@@ -23,6 +23,8 @@ import importlib
 import json
 import importlib.util
 import math
+import shutil
+import time
 from pathlib import Path
 import sys
 import numpy as np
@@ -61,6 +63,9 @@ QUICK_SUITE = (
 )
 SUITES = {'default': DEFAULT_SUITE, 'quick': QUICK_SUITE}
 
+NO_GPU = ('{device} requested, but torch sees no CUDA/ROCm GPU here (torch.cuda.is_available() is False). '
+          'Run on a machine with a GPU, or leave out --device / --gpu-check to measure on the CPU.')
+
 # `ok` uses these: dtype-scaled limits for exact problems, near-optimal tail for truncated ones.
 TOLERANCE_FACTOR = 100
 TAIL_RATIO_LIMIT = 1.05
@@ -70,7 +75,7 @@ COLUMNS = ('method', 'case', 'm', 'n', 'dtype', 'rank', 'device', 'output_device
            'reconstruction_relative_fro', 'residual_over_optimal_tail', 'resolved_spectrum_max_relative_error',
            'spectrum_error_over_sigma1', 'orthogonality_u_fro_over_sqrt_cols',
            'orthogonality_v_fro_over_sqrt_rows', 'left_triplet_relative_fro', 'right_triplet_relative_fro',
-           'right_subspace_leakage_fro_over_sqrt_k', 'singular_values_nonnegative_sorted', 'error')
+           'right_subspace_leakage_fro_over_sqrt_k', 'singular_values_nonnegative_sorted', 'why', 'error')
 
 
 def make_case(spec):
@@ -159,7 +164,8 @@ def resolve(method):
     return builtin(method)
 
 
-def _factors(result, rank):
+def _factors(result, rank, shape=None):
+    """(U, s, Vh) truncated to `rank`, as NumPy; U and Vh are None when only s was returned."""
     if isinstance(result, (torch.Tensor, np.ndarray)) or (isinstance(result, tuple) and len(result) == 1):
         s = host(result[0] if isinstance(result, tuple) else result)
         if s.ndim != 1 or len(s) < rank:
@@ -172,6 +178,12 @@ def _factors(result, rank):
         raise ValueError(f'Expected at least {rank} singular values in a 1-D array, got shape {s.shape}')
     if u.ndim != 2 or vh.ndim != 2 or u.shape[1] < rank or vh.shape[0] < rank:
         raise ValueError(f'Expected U (m, k) and Vh (k, n) with k >= {rank}, got {u.shape} and {vh.shape}')
+    if shape is not None and (u.shape[0] != shape[0] or vh.shape[1] != shape[1]):
+        m, n = shape
+        hint = (' The third output looks like V (n, k); return Vh = V.mH.' if vh.shape[0] == n and u.shape[0] == m
+                else ' Are U and Vh swapped?' if u.shape[0] == n and vh.shape[1] == m else '')
+        raise ValueError(f'For a {m}x{n} input expected U ({m}, k) and Vh (k, {n}), got U {tuple(u.shape)} '
+                         f'and Vh {tuple(vh.shape)}.{hint}')
     return u[:, :rank], s[:rank], vh[:rank]
 
 
@@ -183,28 +195,85 @@ def _output_devices(result):
     return ','.join(sorted({str(x.device) if isinstance(x, torch.Tensor) else 'numpy' for x in items}))
 
 
-def _ok(metrics, dtype, shape, exact):
+def _verdict(metrics, dtype, shape, exact, factors=None, a=None):
+    """(ok, why): `why` is '' for a pass, else every failed check with the value and its limit."""
     tol = TOLERANCE_FACTOR*np.finfo(np.dtype(dtype)).eps*max(shape)
+    reasons = []
     if not metrics.get('singular_values_nonnegative_sorted'):
-        return False
-    if 'reconstruction_relative_fro' not in metrics:
-        return metrics['spectrum_error_over_sigma1'] <= tol
-    for key in ('orthogonality_u_fro_over_sqrt_cols', 'orthogonality_v_fro_over_sqrt_rows'):
+        s = factors[1] if factors is not None else None
+        if s is not None and (s < 0).any():
+            reasons.append('s has negative values (singular values must be >= 0)')
+        elif s is not None and len(s) > 1 and s[0] < s[-1]:
+            reasons.append('s is ascending (singular values must be sorted largest first)')
+        else:
+            reasons.append('s is not sorted largest first')
+    if 'reconstruction_relative_fro' not in metrics:          # only s was returned
+        if not metrics['spectrum_error_over_sigma1'] <= tol:
+            reasons.append(f"max |s - s_ref| / s1 {_number(metrics['spectrum_error_over_sigma1'])} > {_number(tol)}")
+        return not reasons, '; '.join(reasons)
+    for key, label in (('orthogonality_u_fro_over_sqrt_cols', 'U'), ('orthogonality_v_fro_over_sqrt_rows', 'Vh')):
         if not metrics[key] <= tol:
-            return False
+            reasons.append(f'{label} not orthonormal: orth {_number(metrics[key])} > {_number(tol)}')
     if exact or metrics['residual_over_optimal_tail'] is None:
-        return metrics['reconstruction_relative_fro'] <= tol
-    return metrics['residual_over_optimal_tail'] <= TAIL_RATIO_LIMIT
+        if not metrics['reconstruction_relative_fro'] <= tol:
+            reasons.append(f"recon {_number(metrics['reconstruction_relative_fro'])} > {_number(tol)}")
+    elif not metrics['residual_over_optimal_tail'] <= TAIL_RATIO_LIMIT:
+        reasons.append(f"tail× {_number(metrics['residual_over_optimal_tail'])} > {TAIL_RATIO_LIMIT} "
+                       '(not the best rank-k approximation)')
+    hint = _hint(factors, a) if reasons else ''
+    return not reasons, '; '.join(reasons + ([hint] if hint else []))
+
+
+def _hint(factors, a):
+    """A likely cause for a failed reconstruction, when one can be recognised."""
+    if factors is None or a is None or factors[0] is None:
+        return ''
+    u, s, vh = factors
+    x = a.astype(np.complex128 if np.iscomplexobj(a) or np.iscomplexobj(vh) else np.float64)
+    norm = np.linalg.norm(x) or 1.
+    good = lambda y: np.linalg.norm(x - y)/norm <= 1e-6
+    if good((u*s) @ vh) or vh.shape[0] != vh.shape[1]:
+        return ''
+    if good((u*s) @ vh.conj().T):
+        return 'hint: the third output looks like V; return Vh = V.mH (conjugate transpose)'
+    if np.iscomplexobj(vh) and good((u*s) @ vh.conj()):
+        return 'hint: Vh looks conjugated; for complex input return V.mH, not V.mT'
+    return ''
+
+
+def _ok(metrics, dtype, shape, exact):
+    return _verdict(metrics, dtype, shape, exact)[0]
+
+
+def _snapshot(a):
+    return a.copy() if isinstance(a, np.ndarray) else a.clone()
+
+
+def _changed(a, before):
+    if isinstance(a, np.ndarray):
+        return not np.array_equal(a, before)
+    return a.shape != before.shape or not torch.equal(a, before)
+
+
+def _progress(text):
+    """A transient status line on a terminal (overwritten by the result line); silent elsewhere."""
+    if sys.stdout.isatty():
+        print(f'\r{text[:shutil.get_terminal_size().columns - 1]}\033[K', end='', flush=True)
 
 
 def evaluate(svd, cases=DEFAULT_SUITE, *, name=None, rank=None, device='cpu', repeat=5, warmup=1,
-             threads=4, numpy_input=False, verbose=True):
-    """One row per matrix. `rank=None` uses each case's output_rank, or the full rank."""
+             threads=4, numpy_input=False, verbose=True, progress=True):
+    """One row per matrix. `rank=None` uses each case's output_rank, or the full rank.
+
+    `why` explains a failed verdict. A method that writes into its input matrix fails: the
+    timing repeats the call, and every later call would see a different matrix. `progress`
+    shows which case is running on a terminal; it prints nothing in notebooks or logs.
+    """
     fn = resolve(svd)
     label = name or label_of(svd)
     device = torch.device(device)
     if device.type == 'cuda' and not torch.cuda.is_available():
-        raise RuntimeError(f'{device} requested but torch.cuda.is_available() is False (CPU-only torch build?)')
+        raise RuntimeError(NO_GPU.format(device=device))
     if device.type == 'cuda' and device.index is None:
         device = torch.device('cuda', torch.cuda.current_device())
     if numpy_input and device.type != 'cpu':
@@ -217,16 +286,32 @@ def evaluate(svd, cases=DEFAULT_SUITE, *, name=None, rank=None, device='cpu', re
             m, n = case.array.shape
             k = min(rank or output_rank or min(m, n), m, n)
             row = dict(method=label, case=case_name, m=m, n=n, dtype=str(case.array.dtype), rank=k, device=str(device),
-                       status='error', ok=False, error=None)
+                       status='error', ok=False, why='', error=None)
             try:
                 a = case.array.copy() if numpy_input else case.tensor(device)
+                before = _snapshot(a)
+                if progress:
+                    _progress(f'{label:<20} {case_name:<22} running ({m}x{n}, {row["dtype"]}) ...')
+                start = time.perf_counter()
                 result = fn(a, k)
+                first_call = time.perf_counter() - start
+                modified = _changed(a, before)
                 # A GPU method that silently computes on the host would time the wrong thing.
                 row['output_device'] = _output_devices(result)
-                metrics = validate(case.array, _factors(result, k), case.reference)['worst']
+                factors = _factors(result, k, (m, n))
+                metrics = validate(case.array, factors, case.reference)['worst']
                 del result
                 row.update(metrics)
-                row['ok'] = bool(_ok(metrics, case.array.dtype, (m, n), exact=k == min(m, n)))
+                row['ok'], row['why'] = _verdict(metrics, case.array.dtype, (m, n), k == min(m, n), factors,
+                                                 case.array)
+                if modified:      # later calls (and the timing) would see a different matrix
+                    row['ok'] = False
+                    row['why'] = '; '.join(filter(None, ['modified the input matrix in place '
+                                                         '(work on a copy: a = a.clone())', row['why']]))
+                    a = before
+                if progress and first_call*(repeat + warmup) > 2:
+                    _progress(f'{label:<20} {case_name:<22} timing {warmup} warmup + {repeat} runs, '
+                              f'about {first_call*(repeat + warmup):.0f} s (fewer: --repeat 1) ...')
                 timing = benchmark(lambda: fn(a, k), device, repeat, warmup)
                 row.update(status='done', time_median_ms=timing['wall_ms']['median'],
                            time_mad_ms=timing['wall_ms']['mad'],
@@ -234,6 +319,8 @@ def evaluate(svd, cases=DEFAULT_SUITE, *, name=None, rank=None, device='cpu', re
                            gpu_peak_increment_bytes=timing['memory']['allocator_peak_increment_bytes'])
             except Exception as exc:  # A failing case must not hide the other results.
                 row['error'] = f'{type(exc).__name__}: {exc}'
+            if progress:
+                _progress('')
             rows.append(row)
             if verbose:
                 print(_line(row))
@@ -261,7 +348,7 @@ def gpu_check(svd, cases=DEFAULT_SUITE, *, device='cuda:0', name=None, **options
     agree only where the sketch does not matter.
     """
     if not torch.cuda.is_available():
-        raise RuntimeError('No CUDA/ROCm device visible to torch; run this on the GPU host')
+        raise RuntimeError(NO_GPU.format(device=device))
     cases = list(cases)
     label = name or label_of(svd)
     fn = resolve(svd)
@@ -286,10 +373,17 @@ def gpu_check(svd, cases=DEFAULT_SUITE, *, device='cuda:0', name=None, **options
             top = case.reference[0][1][0] or 1.
             row['max_singular_value_difference_over_sigma1'] = float(np.max(abs(s_cpu-s_gpu))/top)
             tol = TOLERANCE_FACTOR*np.finfo(case.array.dtype).eps*max(case.array.shape)
-            row['passed'] = bool(row['on_gpu'] and c['ok'] and g['ok']
-                                 and row['max_singular_value_difference_over_sigma1'] <= tol)
+            agree = row['max_singular_value_difference_over_sigma1'] <= tol
+            row['passed'] = bool(row['on_gpu'] and c['ok'] and g['ok'] and agree)
+            row['why'] = '; '.join(filter(None, [
+                '' if row['on_gpu'] else f"outputs returned on {row['output_device']}, not on {g['device']} "
+                                         '(computed on the host?)',
+                '' if c['ok'] else f"CPU: {c['why']}", '' if g['ok'] else f"GPU: {g['why']}",
+                '' if agree else f"CPU and GPU singular values differ by "
+                                 f"{_number(row['max_singular_value_difference_over_sigma1'])} > {_number(tol)}"]))
         else:
             row['passed'] = False
+            row['why'] = ''
         rows.append(row)
     return rows
 
@@ -348,7 +442,8 @@ def _line(r):
             f"{r['time_median_ms']:>9.3f} ms  recon {_number(r.get('reconstruction_relative_fro'))}  "
             f"tail× {_number(r.get('residual_over_optimal_tail'))}  "
             f"σ-rel {_number(r.get('resolved_spectrum_max_relative_error'))}  "
-            f"orth {_number(max(r.get('orthogonality_u_fro_over_sqrt_cols') or 0, r.get('orthogonality_v_fro_over_sqrt_rows') or 0))}")
+            f"orth {_number(max(r.get('orthogonality_u_fro_over_sqrt_cols') or 0, r.get('orthogonality_v_fro_over_sqrt_rows') or 0))}"
+            + (f"\n{'':<20} {'':<22} ↳ {r['why']}" if r.get('why') else ''))
 
 
 def main():

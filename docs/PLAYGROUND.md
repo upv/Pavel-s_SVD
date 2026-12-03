@@ -1,6 +1,6 @@
 # SVD Lab: interactive matrix playground
 
-Run all 16 standalone matrix algorithms, a sparse Lanczos adapter, and vendor
+Run all 17 standalone matrix algorithms, a sparse Lanczos adapter, and vendor
 controls on identical inputs. Change a solver's Python implementation, run the
 experiment again, and compare its time, reconstruction, spectrum, orthogonality,
 and memory use. Each solve starts a fresh Python process, so solver edits take

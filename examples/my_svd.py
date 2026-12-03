@@ -1,10 +1,12 @@
-"""Template: your own SVD from scratch. Copy this file, change the body, check it:
+"""A whole SVD written from scratch: one-sided Jacobi in plain torch. Copy it, change it, check it:
 
     python -m svdlab check examples/my_svd.py --quick              # small matrices, CPU
     python -m svdlab check examples/my_svd.py --compare torch      # full set, next to torch
     python -m svdlab check examples/my_svd.py --device cuda        # on the GPU
 
-The starter is a one-sided (Hestenes) Jacobi SVD in plain torch: rotate pairs of columns
+For a shorter start, `python -m svdlab new my_svd.py` writes the minimal template.
+
+This is a one-sided (Hestenes) Jacobi SVD in plain torch: rotate pairs of columns
 of W = A V until all columns are orthogonal; then s = column norms, U = W / s.
 All disjoint pairs of a round-robin round are rotated at once, so it also runs on the GPU.
 """

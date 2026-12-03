@@ -94,7 +94,9 @@ python -m svdlab check examples/gram_svd.py --quick --compare torch
 gram_svd             gaussian_tall          ok       0.703 ms  recon 1.47e-15  tail× -  σ-rel 3.33e-15  orth 3.53e-15
 gram_svd             gaussian_wide          ok       0.756 ms  recon 1.42e-15  tail× -  σ-rel 2.70e-15  orth 2.08e-15
 gram_svd             ill_conditioned_1e8    FAIL     0.671 ms  recon 7.55e-16  tail× -  σ-rel 5.88e-01  orth 2.26e-01
+                                            ↳ U not orthonormal: orth 2.26e-01 > 8.88e-13
 gram_svd             clustered              FAIL     0.709 ms  recon 1.55e-15  tail× -  σ-rel 1.44e-11  orth 1.05e-11
+                                            ↳ U not orthonormal: orth 1.05e-11 > 8.88e-13
 gram_svd             complex_gaussian       ok       0.643 ms  recon 1.12e-15  tail× -  σ-rel 3.78e-15  orth 2.83e-15
 gram_svd             low_rank_k4            ok       1.199 ms  recon 6.64e-06  tail× 1.00e+00  σ-rel 6.44e-16  orth 7.96e-16
 ...
@@ -102,7 +104,8 @@ gram_svd: 4/6 ok, total median 4.680 ms, failed: ill_conditioned_1e8, clustered
 ```
 
 It is about 100 times faster than the Jacobi starter of tutorial 1, and it fails two cases.
-The exit code is 1.
+The `↳` line under each `FAIL` names the check that failed, its value and its limit. The
+exit code is 1.
 
 ## 2.4 Understand the failure
 
@@ -194,7 +197,8 @@ or a builtin name (`'torch'`). Options: `device='cuda'`, `rank=K`, `repeat=N`,
 ## 2.7 Your own file
 
 ```bash
-cp examples/my_svd.py my_svd.py          # or examples/gram_svd.py
+python -m svdlab new my_svd.py           # minimal template: QR, then a small SVD to replace
+# or: cp examples/my_svd.py my_svd.py    # the whole Jacobi SVD, or examples/gram_svd.py
 # edit the body of svd(a, rank)
 python -m svdlab check my_svd.py --quick
 python -m svdlab check my_svd.py --compare torch          # the full set of 8 matrices
