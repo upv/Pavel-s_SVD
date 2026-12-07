@@ -1,0 +1,11 @@
+{
+  "algorithms": [
+    {"name": "randomized_cholqr", "rank": 64, "oversample": 16, "iterations": 1},
+    {"name": "randomized", "rank": 64, "oversample": 16, "iterations": 1}
+  ],
+  "cases": [
+    {"name": "lowrank2048x512_k64", "m": 2048, "n": 512, "family": "low_rank", "rank": 64, "tail": 0.01, "dtype": "float32"},
+    {"name": "lowrank4096x1024_k64", "m": 4096, "n": 1024, "family": "low_rank", "rank": 64, "tail": 0.01, "dtype": "float32"},
+    {"name": "lowrank8192x2048_k64", "m": 8192, "n": 2048, "family": "low_rank", "rank": 64, "tail": 0.01, "dtype": "float32"}
+  ]
+}

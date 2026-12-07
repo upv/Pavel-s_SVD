@@ -197,6 +197,11 @@ target a ROCm build; AMD hardware has not yet been tested. NPU execution is expl
 experimental and needs operator-placement verification. There is no implemented Ascend C
 kernel or automatic CUDA/HIP/Ascend C translator.
 
+On an Ascend 310B with CANN 8.0.0 and torch_npu 2.1.0, only matmul is worth placing on the
+device, so `randomized_cholqr` is the algorithm to run there; see
+[docs/ASCEND.md](docs/ASCEND.md) for the measurements and for two torch_npu defects that
+make a naive device-resident run report wrong results rather than fail.
+
 ## Run
 
 Choose the correct PyTorch build for the target device before installing the package.
@@ -276,6 +281,7 @@ The main readable implementations are in `svdbench/algorithms.py`:
 
 - QR followed by a smaller SVD, including wide matrices via the adjoint;
 - randomized range finding with QR reorthogonalization at every power iteration;
+- the same range finding with Cholesky-QR, for devices whose only fast kernel is matmul;
 - a deliberately exposed Gram/eigendecomposition baseline, including its null-space failure;
 - explicit PyTorch cuSOLVER drivers and full/reduced/values-only output modes.
 
