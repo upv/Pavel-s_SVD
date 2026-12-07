@@ -27,6 +27,28 @@ class NumericalContract(unittest.TestCase):
         self.assertEqual(out[0].shape, (100, 5))
         self.assertLess(metric["reconstruction_relative_fro"], 1e-12)
 
+    def test_randomized_cholqr_matches_randomized(self):
+        a = make_matrix(dict(m=100, n=60, family="low_rank", rank=5, tail=0, dtype="float64"))
+        spec = dict(rank=5, oversample=4, iterations=1)
+        out = self.solve(a, dict(name="randomized_cholqr", **spec))
+        metric = validate(a, out, reference(a))["worst"]
+        self.assertEqual(out[0].shape, (100, 5))
+        # Squaring the condition number in the Gram matrix costs a few digits against
+        # the QR-based sketch, which reaches 1e-12 on this input.
+        self.assertLess(metric["reconstruction_relative_fro"], 1e-10)
+        self.assertLess(metric["orthogonality_u_fro_over_sqrt_cols"], 1e-10)
+        baseline = self.solve(a, dict(name="randomized", **spec))
+        np.testing.assert_allclose(out[1], baseline[1], rtol=1e-10)
+
+    def test_randomized_cholqr_handles_ill_conditioning_and_batches(self):
+        for spec in (dict(m=80, n=40, family="geometric", condition=1e12, dtype="float64"),
+                     dict(m=40, n=24, batch=3, family="gaussian", dtype="float64"),
+                     dict(m=40, n=24, family="clustered", dtype="complex128")):
+            a = make_matrix(spec)
+            out = self.solve(a, dict(name="randomized_cholqr", rank=8, oversample=8, iterations=2))
+            metric = validate(a, out, reference(a))["worst"]
+            self.assertLess(metric["orthogonality_u_fro_over_sqrt_cols"], 1e-8, spec)
+
     def test_lowrank_error_compared_with_tail(self):
         a = np.diag(np.array([4., 3., 2., 1.]))
         out = (np.eye(4)[:, :2], np.array([4., 3.]), np.eye(4)[:2])
