@@ -11,3 +11,5 @@ experiments/
 laboratory_runs/
 .ipynb_checkpoints/
 .vs/
+.vscode/
+.idea/

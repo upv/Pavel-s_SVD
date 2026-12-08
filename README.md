@@ -49,6 +49,9 @@ then follow the [tutorials](docs/tutorials/README.md) and run the matching
 The [developer guide](docs/DEVELOPER_GUIDE.md) has the function contract, every option,
 the list of building blocks, how the verdict is decided and troubleshooting.
 
+Want to send a change back? [CONTRIBUTING.md](CONTRIBUTING.md) walks through branch,
+local checks and pull request.
+
 ### What the numbers mean
 
 | Column | Meaning |
