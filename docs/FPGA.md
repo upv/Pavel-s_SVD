@@ -102,3 +102,13 @@ What follows from it:
 Not yet modelled: wider accumulators than the datapath, cycle counts, and the rounding of the
 HLS `sqrt` core (σ only). Time per matrix printed by `mimo` is the C++ model on the host, not
 the FPGA.
+
+## HLS top (level 2, prepared)
+
+`fpga/jacobi_cordic/hls/`: `top.cpp` (AXI-Stream in/out for an AXI DMA, AXI-Lite `count`, 4x4,
+18-bit, 4 sweeps by default), `tb.cpp`, `run_hls.tcl` (csim + synthesis for xc7z020 at 150 MHz) and
+`gen_tb.py`, which writes the test vectors from the svdlab model. `make host-csim` builds top +
+testbench with plain g++ and host stand-ins for `hls_stream.h` / `ap_axi_sdata.h`: on 2026-12-09 it
+matched the model bit for bit on 64 matrices. Not yet run in Vitis HLS; expected differences there:
+σ uses a double `sqrt` in the model (an `hls::sqrt` core may differ in the last bit), and the
+pragmas still need tuning for II and resources.
