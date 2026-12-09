@@ -19,7 +19,9 @@ A case passes when the 99th percentile of capacity_loss_db over the batch is <= 
     python -m svdlab mimo numpy --corpus captures/h_4x4.npy      # real channels, (B, m, n)
 
 Methods: `numpy` (batched LAPACK), `jc:<word>[:s<sweeps>][:i<iters>][:g<guard>]` or `jc:dbl` (the
-FPGA model, svdlab/fixedpoint.py), or any svdlab method (called once per matrix).
+FPGA model, svdlab/fixedpoint.py), `cpu:f32|f64[:s<sweeps>]` (the same Jacobi written for a CPU),
+`remote:<host>[:<port>]/<method>` (any of these run on a board by svdlab/remote.py, timed
+there), or any svdlab method (called once per matrix).
 This module needs NumPy only; svdlab methods given by file or name also need torch.
 """
 import argparse
@@ -123,26 +125,13 @@ def resolve(method):
     """A batched function H (B, m, n) -> (s (B, k), V (B, n, k)) and its label."""
     if callable(method):
         fn, label = method, getattr(method, '__name__', 'method')
-    elif method == 'numpy':
-        def fn(h, rank):
-            u, s, vh = np.linalg.svd(h, full_matrices=False)
-            return u, s, vh
-        label = 'numpy'
-    elif method.startswith('jc:'):
-        from .fixedpoint import jacobi_cordic
-        word, sweeps, iters, guard = None, 6, None, 6
-        for part in method.split(':')[1:]:
-            if part == 'dbl':
-                word = None
-            elif part.startswith('g'):
-                guard = int(part[1:])
-            elif part.startswith('s'):
-                sweeps = int(part[1:])
-            elif part.startswith('i'):
-                iters = int(part[1:])
-            else:
-                word = int(part)
-        fn, label = jacobi_cordic(word=word, iters=iters, sweeps=sweeps, guard=guard), method
+    elif method.startswith('remote:'):
+        from .remote import RemoteMethod
+        fn = RemoteMethod(method)
+        label = method
+    elif method == 'numpy' or method.split(':')[0] in ('jc', 'cpu'):
+        from .fixedpoint import make_method
+        fn, label = make_method(method), method
     else:
         from .scorecard import label_of, resolve as resolve_svdlab
         single = resolve_svdlab(method)
@@ -157,6 +146,7 @@ def resolve(method):
         u, s, vh = fn(h, rank)
         s, vh = np.asarray(s), np.asarray(vh)
         return s, np.conj(np.swapaxes(vh, -1, -2))
+    batched.timing = getattr(fn, 'timing', None)     # RemoteMethod: time measured on the board
     return batched, label
 
 
@@ -185,6 +175,8 @@ def run(methods, sizes=('2x2', '4x4', '8x8'), families=FAMILIES, batch=512, snr_
                 start = time.perf_counter()
                 s, v = fn(h, k)
                 row['host_us_per_matrix'] = (time.perf_counter() - start)/b*1e6
+                if callable(fn.timing):
+                    row.update(fn.timing())
                 met = precoding_metrics(h, s, v, k, snr_db)
                 for key in ('capacity_loss_db', 'angle_deg', 'sigma_err_db'):
                     row[f'{key}_p{PERCENTILE}'] = float(np.percentile(met[key], PERCENTILE))
@@ -206,7 +198,8 @@ def _line(r):
     return (f"{r['method']:<14} {r['case']:<20} {'ok  ' if r['ok'] else 'FAIL'} "
             f"loss p{p} {r[f'capacity_loss_db_p{p}']:.4f} dB (max {r[f'capacity_loss_db_max']:.4f})  "
             f"angle p{p} {r[f'angle_deg_p{p}']:.3f}°  σ err p{p} {r[f'sigma_err_db_p{p}']:.4f} dB  "
-            f"host {r['host_us_per_matrix']:.1f} µs/matrix")
+            + (f"board {r['board_us_per_matrix']:.1f} µs/matrix ({r['board']})" if 'board_us_per_matrix' in r
+               else f"host {r['host_us_per_matrix']:.1f} µs/matrix"))
 
 
 def save(rows, path):
@@ -226,7 +219,7 @@ def save(rows, path):
 def add_parser(sub):
     p = sub.add_parser('mimo', help='batches of small complex channels, precoding metrics (FPGA target)',
                        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('methods', nargs='+', help='numpy, jc:<word>[:s<sweeps>][:i<iters>][:g<guard>], jc:dbl or any svdlab method')
+    p.add_argument('methods', nargs='+', help='numpy, jc:<word>[:s..][:i..][:g..], jc:dbl, cpu:f32|f64[:s..], remote:<host>/<method>, or any svdlab method')
     p.add_argument('--sizes', default='2x2,4x4,8x8', help='comma-separated MxN (Nrx x Ntx)')
     p.add_argument('--families', default=','.join(FAMILIES), help=f'comma-separated, from {",".join(FAMILIES)}')
     p.add_argument('--batch', type=int, default=512, help='matrices per case')

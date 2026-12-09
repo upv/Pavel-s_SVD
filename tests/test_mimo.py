@@ -86,3 +86,25 @@ class FixedPointModelTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RemoteRunnerTests(unittest.TestCase):
+    """The board runner, served on localhost: same answers, the board's own timing."""
+
+    def test_numpy_through_the_runner(self):
+        import threading
+        from svdlab import remote
+        server = remote.make_server(0)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            address = f'127.0.0.1:{server.server_address[1]}'
+            self.assertIn('cores', remote.request(address, dict(op='info'))[0]['info'])
+            rows = mimo.run([f'remote:{address}/numpy'], sizes=('4x4',), families=('iid',), batch=16,
+                            verbose=False)
+            self.assertTrue(rows[0]['ok'], rows)
+            self.assertGreater(rows[0]['board_us_per_matrix'], 0)
+            with self.assertRaises(RuntimeError):
+                remote.request(address, dict(op='svd', method='no-such-method'), [('h', np.zeros((1, 2, 2)))])
+        finally:
+            server.shutdown()
+            server.server_close()

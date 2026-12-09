@@ -7,7 +7,7 @@ GPU methods. Plan: [Тестирование SVD на Zynq-7020](https://claude.
 | Level | What runs | What it checks | Status |
 | --- | --- | --- | --- |
 | 0 | `fpga/jacobi_cordic` compiled by g++ with `ap_fixed` | fixed-point accuracy, no board | done (this page) |
-| 1 | runner on the Cortex-A9, `--device remote:zynq` | CPU baseline on the board | next |
+| 1 | runner on the Cortex-A9 (`svdlab/remote.py`), methods `remote:<ip>/...` | CPU baseline on the board | runner ready, board not booted yet |
 | 2 | the same C++ through Vitis HLS, AXI DMA | SVD/s, resident and end-to-end, PL resources | after 1 |
 | 3 | real channels from the stand (OAI 2x2, P151Q 4x4) | precoding loss on measured H | with 2 |
 
@@ -35,6 +35,25 @@ Real channels: `--corpus file.npy` with an array (B, m, n).
 python -m svdlab mimo numpy jc:18:s4 --sizes 4x4          # reference vs the 18-bit model
 python -m svdlab mimo jc:20:s5 --sizes 8x8 --csv out.csv
 ```
+
+## On the board
+
+The board runs Debian 12 from the
+[zynq_mini_boardfiles v2.0.0 release](https://github.com/Daxorinator/zynq_mini_boardfiles/releases/tag/v2.0.0)
+(`zynqmini-debian12.img.zip`; user `zynq`, password `zynqmini`; eth0 by DHCP). The runner needs
+only Python 3, NumPy and g++, which the image has:
+
+```bash
+ssh-copy-id zynq@<board-ip>                                   # once
+python -m svdlab remote deploy zynq@<board-ip>                # copies svdlab/{remote,fixedpoint}.py, fpga/, ap_fixed headers
+python -m svdlab remote info <board-ip>
+python -m svdlab mimo remote:<board-ip>/numpy remote:<board-ip>/cpu:f32 remote:<board-ip>/cpu:f32:s4 --sizes 4x4,8x8
+```
+
+The board computes each batch `repeat` times and reports the median per matrix; for the C methods
+only the kernel call is timed. The host scores the answers. `cpu:f32|f64` is the same one-sided
+Jacobi written for a processor (sqrt and division): the number the PL kernel has to beat.
+The runner uses one BLAS thread by default (`--threads 2` for both A9 cores).
 
 ## The kernel model
 
