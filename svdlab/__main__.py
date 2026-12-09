@@ -7,6 +7,7 @@
     python -m svdlab check my_svd.py --gpu-check              # CPU vs GPU: same answers, on the GPU
     python -m svdlab list                                     # builtin methods, blocks, recipes, matrices
     python -m svdlab new my_svd.py                            # start from the smallest working SVD
+    python -m svdlab mimo jc:18 numpy --sizes 4x4             # 5G channel batches, FPGA model
 
 A method is a file (.py with a function `svd(a, rank)`, or .cpp/.cu), file.py:function,
 module:function, or a builtin name such as torch or jacobi. Exit code 1 when a checked
@@ -161,6 +162,8 @@ def main(argv=None):
     n.add_argument('file', nargs='?', default='my_svd.py')
     n.add_argument('--force', action='store_true', help='overwrite an existing file')
     n.set_defaults(run=run_new)
+    from .mimo import add_parser as add_mimo
+    add_mimo(sub)
     args = p.parse_args(argv)
     return args.run(args)
 

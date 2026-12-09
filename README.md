@@ -81,6 +81,7 @@ not found, no build tools, `--device cuda` without a GPU), so the command works 
 | `svdbench/standalone/` | The 17 repository SVD implementations and their primitives, which `svdlab.blocks` exposes |
 | `algorithm_laboratory/` | A separate tool, not needed for `svdlab`: step-by-step tracing of one algorithm (checkpoints, intermediate arrays, parameter studies). The `mine` and `lab.*` methods in `svdlab list` come from here |
 | `svdbench/playground/` | Web playground for interactive comparisons |
+| `svdlab/mimo.py`, `svdlab/fixedpoint.py`, `fpga/` | 5G channel batches with precoding metrics, and the fixed-point model of the FPGA SVD kernel ([docs/FPGA.md](docs/FPGA.md)) |
 | `svdbench/`, `configs/`, `tools/`, `results/`, `docs/` | Research benchmark harness, saved measurements and reports |
 
 ## Research and benchmarks
