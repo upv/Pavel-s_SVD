@@ -8,7 +8,7 @@ ALGORITHMS = (
     'bidiag_qr', 'bidiag_dc', 'jacobi', 'block_jacobi', 'qr', 'tsqr',
     'gram_jacobi', 'gram_dc', 'polar_qdwh', 'polar_newton_schulz',
     'polar_halley', 'polar_polynomial', 'randomized', 'subspace', 'block_krylov', 'lanczos',
-    'polar_cans',
+    'polar_cans', 'polar_ifns',
 )
 
 
@@ -131,61 +131,72 @@ def _polar(a, stats, opts, method):
         raise ValueError('lower_bound must be in (0,1]')
     max_iter = opts.get('max_iter', 120 if method in ('polar_newton_schulz', 'polar_polynomial', 'polar_cans') else 40)
     converged = False
-    for it in range(max_iter):
+    if method == 'polar_ifns':
         g = x.mH @ x
-        if method == 'polar_newton_schulz':
-            xn = 0.5 * x @ (3 * ident - g)
-        elif method == 'polar_polynomial':
-            xn = x @ (15 * ident - 10 * g + 3 * (g @ g)) / 8
-        elif method == 'polar_cans':
-            order = opts.get('cans_order') or 3
-            bounds = opts.get('cans_bounds') or (tol, 1+tol)
-            A, B = bounds
-            C = torch.zeros(order, device=a.device)
-            if order == 2:
-                C[0] = 2*(A ** 2 + A*B + B ** 2) / \
-                    (2 * ((A ** 2 + A*B + B ** 2)/3) ** 1.5 + A**2 * B + A*B**2)
-                C[1] = - 2 / (2 * ((A ** 2 + A*B + B ** 2)/3) ** 1.5 + A**2 * B + A*B**2)
-                e = (2 * ((A ** 2 + A*B + B ** 2)/3) ** 1.5 - A**2 * B - A*B**2) / \
-                    (2 * ((A ** 2 + A*B + B ** 2)/3) ** 1.5 + A**2 * B + A*B**2)
+        order = opts.get('IFNS_order') or 11
+        C = IFNS_coeffs(order)
+        xn = C[0] * x
+        gg = g
+        for i in range(1, C.shape[0]):
+            xn += C[i] * x @ gg
+            gg = gg @ g
+        xn = x
+    else:
+        for it in range(max_iter):
+            g = x.mH @ x
+            if method == 'polar_newton_schulz':
+                xn = 0.5 * x @ (3 * ident - g)
+            elif method == 'polar_polynomial':
+                xn = x @ (15 * ident - 10 * g + 3 * (g @ g)) / 8
+            elif method == 'polar_cans':
+                order = opts.get('cans_order') or 3
+                bounds = opts.get('cans_bounds') or (tol, 1+tol)
+                A, B = bounds
+                C = torch.zeros(order, device=a.device)
+                if order == 2:
+                    C[0] = 2*(A ** 2 + A*B + B ** 2) / \
+                        (2 * ((A ** 2 + A*B + B ** 2)/3) ** 1.5 + A**2 * B + A*B**2)
+                    C[1] = - 2 / (2 * ((A ** 2 + A*B + B ** 2)/3) ** 1.5 + A**2 * B + A*B**2)
+                    e = (2 * ((A ** 2 + A*B + B ** 2)/3) ** 1.5 - A**2 * B - A*B**2) / \
+                        (2 * ((A ** 2 + A*B + B ** 2)/3) ** 1.5 + A**2 * B + A*B**2)
+                else:
+                    c_all,e = remez(A, B, order) 
+                    C = c_all[1::2]
+                opts['cans_bounds'] = (1-e, 1+e)
+                xn = C[0] * x
+                gg = g
+                for i in range(1, C.shape[0]):
+                    xn += C[i] * x @ gg
+                    gg = gg @ g
             else:
-                c_all,e = remez(A, B, order) 
-                C = c_all[1::2]
-            opts['cans_bounds'] = (1-e, 1+e)
-            xn = C[0] * x
-            gg = g
-            for i in range(1, C.shape[0]):
-                xn += C[i] * x @ gg
-                gg = gg @ g
-        else:
-            if method == 'polar_halley':
-                aa, bb, cc = 3., 1., 3.
-            else:
-                l2 = lower * lower
-                dd = (4 * (1 - l2) / (l2 * l2)) ** (1 / 3)
-                sd = math.sqrt(1 + dd)
-                aa = sd + 0.5 * math.sqrt(max(8 - 4 * dd + 8 * (2 - l2) / (l2 * sd), 0))
-                bb = (aa - 1) ** 2 / 4
-                cc = aa + bb - 1
-                lower = min(1., lower * (aa + bb * l2) / (1 + cc * l2))
-            if cc > 100:
-                q, _ = P.qr(torch.cat([math.sqrt(cc) * x, ident], -2))
-                top, bot = q[:, :a.shape[-2]], q[:, a.shape[-2]:]
-                xn = bb / cc * x + (aa - bb / cc) / math.sqrt(cc) * (top @ bot.mH)
-            else:
-                z = ident + cc * g
-                chol, fail = P.cholesky((z + z.mH) / 2)
-                if bool(fail.any()):
-                    raise RuntimeError('polar Cholesky lost positive definiteness')
-                invprod = P.trsm_upper(chol.mH, P.trsm_lower(chol, x.mH)).mH
-                xn = bb / cc * x + (aa - bb / cc) * invprod
-        diff = (xn - x).abs().amax()
-        x = xn
-        if bool(diff <= tol * x.abs().amax().clamp_min(1)):
-            converged = True
-            break
-    if not converged:
-        raise RuntimeError(f'{method} did not converge in {max_iter} iterations')
+                if method == 'polar_halley':
+                    aa, bb, cc = 3., 1., 3.
+                else:
+                    l2 = lower * lower
+                    dd = (4 * (1 - l2) / (l2 * l2)) ** (1 / 3)
+                    sd = math.sqrt(1 + dd)
+                    aa = sd + 0.5 * math.sqrt(max(8 - 4 * dd + 8 * (2 - l2) / (l2 * sd), 0))
+                    bb = (aa - 1) ** 2 / 4
+                    cc = aa + bb - 1
+                    lower = min(1., lower * (aa + bb * l2) / (1 + cc * l2))
+                if cc > 100:
+                    q, _ = P.qr(torch.cat([math.sqrt(cc) * x, ident], -2))
+                    top, bot = q[:, :a.shape[-2]], q[:, a.shape[-2]:]
+                    xn = bb / cc * x + (aa - bb / cc) / math.sqrt(cc) * (top @ bot.mH)
+                else:
+                    z = ident + cc * g
+                    chol, fail = P.cholesky((z + z.mH) / 2)
+                    if bool(fail.any()):
+                        raise RuntimeError('polar Cholesky lost positive definiteness')
+                    invprod = P.trsm_upper(chol.mH, P.trsm_lower(chol, x.mH)).mH
+                    xn = bb / cc * x + (aa - bb / cc) * invprod
+            diff = (xn - x).abs().amax()
+            x = xn
+            if bool(diff <= tol * x.abs().amax().clamp_min(1)):
+                converged = True
+                break
+        if not converged:
+            raise RuntimeError(f'{method} did not converge in {max_iter} iterations')
     h = x.mH @ a
     h = (h + h.mH) / 2
     w, v, sweeps = P.jacobi_eigh(h, max_sweeps=opts.get('max_sweeps', 60))
@@ -455,3 +466,44 @@ def poly_roots(coeffs):
     if torch.isnan(z).any() or torch.isinf(z).any():
         raise RuntimeError('Error in polyroot evaluation')
     return z
+
+# IFNS routine
+def IFNS_coeffs(N):
+    """This function calculates optimal odd-degree polynomial coefficients.
+    There are N+1 coefficients for 2N+1 degree polynomial.
+    The solution is stable for N is up to 11."""
+    b = torch.zeros(N+1, dtype=torch.float64)
+
+    for m in range(N+1):
+        b[m] = 1 / (2 * (m+1))
+
+    M = dist_Mat(N)
+
+    return M @ b
+
+def Product_frac(N, skip_m, skip_k):
+    Frac = 1
+    for l in range(N+1):
+        if (l != skip_m) and (l != skip_k):
+            Frac *= (2*skip_k + 2*l + 3) * (2*skip_m + 2*l + 3) / (2*l - 2*skip_m) / (2*l - 2*skip_k)
+        elif (l == skip_m) and (l != skip_k):
+            Frac *= (2*skip_m + 2*l + 3) / (2*l - 2*skip_k)
+        elif (l != skip_m) and (l == skip_k):
+            Frac *= (2*skip_k + 2*l + 3) / (2*l - 2*skip_m)
+        else:
+            pass
+    return Frac
+
+def dist_Mat(N):
+    M = torch.zeros((N+1, N+1), dtype=torch.float64)
+
+    M[0,0] = 3*Product_frac(N,0,0)
+    for k in range(N):
+        for m in range(N):
+            M[m+1,k] = - ((2*k + 2*m + 3) / (2*k + 2*m + 5)) * ((N-m)/(m+1)) * ((2*N + 2*m + 5) / (2*m + 3)) * M[m,k]
+        M[0,k+1] = - ((2*k + 3) / (2*k + 5)) *((N-k)/(k+1)) * ((2*N + 2*k + 5) / (2*k + 3)) * M[0,k]
+
+    for k in range(N):
+        M[k+1,N] = - ((2*k + 2*N + 3) / (2*k + 2*N + 5)) * ((N-k)/(k+1)) * ((2*N + 2*k + 5) / (2*k + 3)) * M[k,N]
+
+    return M
