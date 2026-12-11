@@ -1,12 +1,10 @@
 """Synchronized wall timing, CUDA/HIP events, explicit transfers and validation."""
 import argparse
-from contextlib import nullcontext
 from datetime import datetime, timezone
 import gc
 import hashlib
 import importlib.metadata
 import json
-import os
 from pathlib import Path
 import platform
 import subprocess

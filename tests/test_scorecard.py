@@ -3,7 +3,6 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-import numpy as np
 import torch
 from svdbench.laboratory import MatrixCase
 from algorithm_laboratory.scorecard import evaluate, compare, summary, save, gpu_check, DEFAULT_SUITE

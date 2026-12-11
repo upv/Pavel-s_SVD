@@ -6,12 +6,14 @@ build-backend = "setuptools.build_meta"
 name = "svd-research-bench"
 version = "0.3.0"
 description = "Reproducible SVD experiments across CPU, CUDA, ROCm and experimental NPU backends"
+license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.23", "scipy>=1.10", "torch>=2.0", "threadpoolctl>=3", "matplotlib>=3.7"]
 
 [project.optional-dependencies]
 laboratory = ["jupyterlab>=4", "pandas>=2"]
 native = ["ninja"]
+lint = ["ruff>=0.8"]
 
 [project.scripts]
 svdlab = "svdlab.__main__:main"
@@ -24,3 +26,9 @@ include = ["svdlab*", "svdbench*", "algorithm_laboratory*"]
 
 [tool.setuptools.package-data]
 "svdbench.playground" = ["static/*.html", "static/*.css", "static/*.js"]
+
+[tool.ruff]
+exclude = ["results/laboratory-example/source", "*.ipynb"]
+
+[tool.ruff.lint]
+select = ["F", "W"]
