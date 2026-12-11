@@ -24,21 +24,23 @@ def svd(a, rank):
     tol = 10 * eps
     rounds = list(round_robin(n, w.device))
 
-    for sweep in range(60):
+    for sweep in range(60 if rounds else 0):
         off = torch.zeros((), dtype=real, device=w.device)
         for p, q in rounds:
             wp, wq = w[:, p], w[:, q]
             alpha, beta = wp.abs().square().sum(0), wq.abs().square().sum(0)
             gamma = (wp.conj() * wq).sum(0)        # <w_p, w_q> for every pair of this round
             g = gamma.abs()
-            correlation = g / (alpha * beta).sqrt().clamp_min(tiny)
+            denom = alpha.sqrt() * beta.sqrt()
+            correlation = torch.where(denom > tiny, g / denom.clamp_min(tiny), 0.)
             off = torch.maximum(off, correlation.max())
             zeta = (beta - alpha) / (2 * g.clamp_min(tiny))
             t = torch.where(zeta == 0, 1., torch.sign(zeta) / (zeta.abs() + torch.sqrt(1 + zeta ** 2)))
             c = torch.rsqrt(1 + t ** 2)
-            s = torch.where(correlation > tol, c * t, 0.)
-            c = torch.where(correlation > tol, c, 1.)
-            phase = torch.where(g > 0, gamma / g.clamp_min(tiny), 1.)
+            rotate = (g > tiny) & (correlation > tol)
+            s = torch.where(rotate, c * t, 0.)
+            c = torch.where(rotate, c, 1.)
+            phase = torch.where(g > tiny, gamma / g.clamp_min(tiny), 1.)
             for x in (w, v):                      # same rotation on W and on V
                 xp, xq = x[:, p], x[:, q]
                 x[:, p] = c * xp - s * phase.conj() * xq
@@ -47,20 +49,40 @@ def svd(a, rank):
             break
 
     sigma = torch.linalg.vector_norm(w, dim=0)
-    order = torch.argsort(sigma, descending=True)
+    order = torch.argsort(sigma, descending=True)[:min(rank, n)]
     sigma, w, v = sigma[order], w[:, order], v[:, order]
-    u = w / torch.where(sigma > 0, sigma, 1.)
-    u, sigma, vh = u[:, :rank], sigma[:rank], v[:, :rank].mH
+    keep = sigma > eps * sigma[0] if len(sigma) else torch.ones(0, dtype=torch.bool, device=w.device)
+    u = w / torch.where(keep, sigma, 1.)
+    if not bool(keep.all()):
+        u = complete_null_columns(u, keep)
+        sigma = torch.where(keep, sigma, 0.)
+    vh = v.mH
     return (vh.mH, sigma, u.mH) if wide else (u, sigma, vh)
+
+
+def complete_null_columns(u, keep):
+    """Replace zero-singular-value columns with orthonormal vectors orthogonal to the live ones."""
+    u = torch.where(keep, u, 0.)
+    for j in torch.nonzero(~keep, as_tuple=False).flatten().tolist():
+        idx = int((1 - (u.abs() ** 2).sum(1)).argmax())
+        col = torch.zeros(u.shape[0], dtype=u.dtype, device=u.device)
+        col[idx] = 1.
+        for _ in range(2):
+            col = col - u @ (u.mH @ col)
+        u[:, j] = col / torch.linalg.vector_norm(col)
+    return u
 
 
 def round_robin(n, device):
     """Rounds of disjoint column pairs (p, q) covering every pair once per sweep."""
+    if n < 2:
+        return
     players = list(range(n + n % 2))
     for _ in range(len(players) - 1):
         half = len(players) // 2
         pairs = [(min(x, y), max(x, y)) for x, y in zip(players[:half], reversed(players[half:])) if max(x, y) < n]
-        yield (torch.tensor([p for p, _ in pairs], device=device), torch.tensor([q for _, q in pairs], device=device))
+        yield (torch.tensor([p for p, _ in pairs], dtype=torch.long, device=device),
+               torch.tensor([q for _, q in pairs], dtype=torch.long, device=device))
         players = [players[0], players[-1], *players[1:-1]]
 
 

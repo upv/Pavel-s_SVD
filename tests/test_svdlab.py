@@ -5,7 +5,9 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+import numpy as np
 import torch
+from svdbench.laboratory import MatrixCase
 from svdlab import blocks, check, recipes
 from svdlab.__main__ import main
 from svdlab.scorecard import QUICK_SUITE, label_of, load_file
@@ -128,6 +130,19 @@ class Lanczos(unittest.TestCase):
         self.assertTrue(calls and all(k == 24 for k in calls))
 
 
+def edge_cases():
+    rng = np.random.default_rng(0)
+    zero_cols = rng.normal(size=(16, 12))
+    zero_cols[:, 6:] = 0.0
+    return [
+        MatrixCase(zero_cols, {'name': 'zero_cols'}),
+        MatrixCase(np.outer(np.arange(1., 17.), np.arange(1., 13.)), {'name': 'rank1_int'}),
+        MatrixCase(np.zeros((16, 12)), {'name': 'all_zeros'}),
+        MatrixCase(rng.normal(size=(10, 1)), {'name': 'single_col'}),
+        MatrixCase(rng.normal(size=(1, 10)), {'name': 'single_row'}),
+    ]
+
+
 class Files(unittest.TestCase):
     def write(self, text, name='method.py'):
         folder = Path(tempfile.mkdtemp())
@@ -226,23 +241,23 @@ class Files(unittest.TestCase):
         spec = util.spec_from_file_location('example_my_svd', ROOT / 'examples' / 'my_svd.py')
         module = util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        rows = check(module.svd, QUICK_SUITE, device=DEVICE, repeat=1, warmup=0, verbose=False)
-        self.assertTrue(all(r['ok'] for r in rows), [(r['case'], r['error']) for r in rows])
+        rows = check(module.svd, [*QUICK_SUITE, *edge_cases()], device=DEVICE, repeat=1, warmup=0, verbose=False)
+        self.assertTrue(all(r['ok'] for r in rows), [(r['case'], r['why'], r['error']) for r in rows])
 
 
 @unittest.skipIf(native.missing_tools(), f'native build tools missing: {native.missing_tools()}')
 class Native(unittest.TestCase):
     def test_cpp_example_builds_and_passes(self):
         fn = load_file(ROOT / 'examples' / 'native' / 'my_svd.cpp')
-        rows = check(fn, QUICK_SUITE, device=DEVICE, repeat=1, warmup=0, verbose=False)
-        self.assertTrue(all(r['ok'] for r in rows), [(r['case'], r['error']) for r in rows])
+        rows = check(fn, [*QUICK_SUITE, *edge_cases()], device=DEVICE, repeat=1, warmup=0, verbose=False)
+        self.assertTrue(all(r['ok'] for r in rows), [(r['case'], r['why'], r['error']) for r in rows])
 
     @unittest.skipUnless(DEVICE.startswith('cuda') and not native.missing_tools(cuda=True), 'needs CUDA and nvcc')
     def test_cuda_example_builds_and_passes_real_cases(self):
         fn = load_file(ROOT / 'examples' / 'native' / 'my_svd.cu')
-        rows = check(fn, [c for c in QUICK_SUITE if 'complex' not in c['dtype']], device=DEVICE, repeat=1,
-                     warmup=0, verbose=False)
-        self.assertTrue(all(r['ok'] for r in rows), [(r['case'], r['error']) for r in rows])
+        cases = [*[c for c in QUICK_SUITE if 'complex' not in c['dtype']], *edge_cases()]
+        rows = check(fn, cases, device=DEVICE, repeat=1, warmup=0, verbose=False)
+        self.assertTrue(all(r['ok'] for r in rows), [(r['case'], r['why'], r['error']) for r in rows])
 
 
 if __name__ == '__main__':
