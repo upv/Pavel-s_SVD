@@ -63,6 +63,16 @@ class Scorecard(unittest.TestCase):
         rows=evaluate('numpy',SMALL[:1],repeat=1,warmup=0,verbose=False)
         self.assertEqual(rows[0]['output_device'],'numpy')
 
+    def test_tf32_flag_is_restored(self):
+        original = torch.backends.cuda.matmul.allow_tf32
+        try:
+            for initial in (True, False):
+                torch.backends.cuda.matmul.allow_tf32 = initial
+                evaluate('torch', SMALL[:1], device=DEVICE, repeat=1, warmup=0, verbose=False)
+                self.assertEqual(torch.backends.cuda.matmul.allow_tf32, initial)
+        finally:
+            torch.backends.cuda.matmul.allow_tf32 = original
+
     @unittest.skipIf(torch.cuda.is_available(),'CPU-only behaviour')
     def test_gpu_requests_fail_clearly_without_cuda(self):
         with self.assertRaisesRegex(RuntimeError,'cuda'):
