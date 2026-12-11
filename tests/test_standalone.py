@@ -170,6 +170,27 @@ class Standalone(unittest.TestCase):
         self.assertLess(info['polar_iterations'], plain)
         self.assertLess(error(a, (u * s) @ vh), 1e-12)
 
+    def test_polar_ifns_legendre_and_refinement(self):
+        from svdbench.standalone.solvers import ifns_step
+        # Order 1 matches the exact L2-optimal odd cubic p(x) = (45/16) x - (35/16) x^3.
+        s = torch.linspace(0.0, 1.0, 21, dtype=torch.float64)
+        x = torch.diag(s)[None]
+        ident = torch.eye(len(s), dtype=torch.float64)[None]
+        out = ifns_step(x, x.mH @ x, ident, order=1)[0].diagonal()
+        expected = (45 / 16) * s - (35 / 16) * s ** 3
+        torch.testing.assert_close(out, expected, rtol=1e-14, atol=1e-14)
+        # Higher orders stay finite and bounded within (0, sqrt(3)) with no monomial cancellation.
+        out11 = ifns_step(x, x.mH @ x, ident, order=11)[0].diagonal()
+        self.assertTrue(bool(torch.isfinite(out11).all()))
+        self.assertLess(float(out11.max()), 1.25)
+        self.assertGreater(float(out11[-1]), 0.8)
+        a = tensor(np.random.default_rng(4).normal(size=(40, 25)))
+        ns_iters = svd(a, 'polar_newton_schulz', return_info=True)[3]['polar_iterations']
+        for order in (5, 11):
+            u, sv, vh, info = svd(a, 'polar_ifns', ifns_order=order, return_info=True)
+            self.assertLess(error(a, (u * sv) @ vh), 1e-12, f'ifns_order={order}')
+            self.assertLess(info['polar_iterations'], ns_iters)
+
     def test_no_vendor_factorizations_and_immutable_input(self):
         forbidden = ['svd', 'svdvals', 'qr', 'eigh', 'eig', 'eigvalsh', 'cholesky', 'solve', 'inv']
         from contextlib import ExitStack
