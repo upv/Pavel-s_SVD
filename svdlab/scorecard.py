@@ -278,52 +278,56 @@ def evaluate(svd, cases=DEFAULT_SUITE, *, name=None, rank=None, device='cpu', re
         device = torch.device('cuda', torch.cuda.current_device())
     if numpy_input and device.type != 'cpu':
         raise ValueError('NumPy input is CPU only')
+    prev_tf32 = torch.backends.cuda.matmul.allow_tf32
     torch.backends.cuda.matmul.allow_tf32 = False
     rows = []
-    with threadpool_limits(threads), torch.inference_mode():
-        for spec in cases:
-            case_name, case, output_rank = make_case(spec)
-            m, n = case.array.shape
-            k = min(rank or output_rank or min(m, n), m, n)
-            row = dict(method=label, case=case_name, m=m, n=n, dtype=str(case.array.dtype), rank=k, device=str(device),
-                       status='error', ok=False, why='', error=None)
-            try:
-                a = case.array.copy() if numpy_input else case.tensor(device)
-                before = _snapshot(a)
+    try:
+        with threadpool_limits(threads), torch.inference_mode():
+            for spec in cases:
+                case_name, case, output_rank = make_case(spec)
+                m, n = case.array.shape
+                k = min(rank or output_rank or min(m, n), m, n)
+                row = dict(method=label, case=case_name, m=m, n=n, dtype=str(case.array.dtype), rank=k, device=str(device),
+                           status='error', ok=False, why='', error=None)
+                try:
+                    a = case.array.copy() if numpy_input else case.tensor(device)
+                    before = _snapshot(a)
+                    if progress:
+                        _progress(f'{label:<20} {case_name:<22} running ({m}x{n}, {row["dtype"]}) ...')
+                    start = time.perf_counter()
+                    result = fn(a, k)
+                    first_call = time.perf_counter() - start
+                    modified = _changed(a, before)
+                    # A GPU method that silently computes on the host would time the wrong thing.
+                    row['output_device'] = _output_devices(result)
+                    factors = _factors(result, k, (m, n))
+                    metrics = validate(case.array, factors, case.reference)['worst']
+                    del result
+                    row.update(metrics)
+                    row['ok'], row['why'] = _verdict(metrics, case.array.dtype, (m, n), k == min(m, n), factors,
+                                                     case.array)
+                    if modified:      # later calls (and the timing) would see a different matrix
+                        row['ok'] = False
+                        row['why'] = '; '.join(filter(None, ['modified the input matrix in place '
+                                                             '(work on a copy: a = a.clone())', row['why']]))
+                        a = before
+                    if progress and first_call*(repeat + warmup) > 2:
+                        _progress(f'{label:<20} {case_name:<22} timing {warmup} warmup + {repeat} runs, '
+                                  f'about {first_call*(repeat + warmup):.0f} s (fewer: --repeat 1) ...')
+                    timing = benchmark(lambda: fn(a, k), device, repeat, warmup)
+                    row.update(status='done', time_median_ms=timing['wall_ms']['median'],
+                               time_mad_ms=timing['wall_ms']['mad'],
+                               device_time_median_ms=(timing['device_event_ms'] or {}).get('median'),
+                               gpu_peak_increment_bytes=timing['memory']['allocator_peak_increment_bytes'])
+                except Exception as exc:  # A failing case must not hide the other results.
+                    row['error'] = f'{type(exc).__name__}: {exc}'
                 if progress:
-                    _progress(f'{label:<20} {case_name:<22} running ({m}x{n}, {row["dtype"]}) ...')
-                start = time.perf_counter()
-                result = fn(a, k)
-                first_call = time.perf_counter() - start
-                modified = _changed(a, before)
-                # A GPU method that silently computes on the host would time the wrong thing.
-                row['output_device'] = _output_devices(result)
-                factors = _factors(result, k, (m, n))
-                metrics = validate(case.array, factors, case.reference)['worst']
-                del result
-                row.update(metrics)
-                row['ok'], row['why'] = _verdict(metrics, case.array.dtype, (m, n), k == min(m, n), factors,
-                                                 case.array)
-                if modified:      # later calls (and the timing) would see a different matrix
-                    row['ok'] = False
-                    row['why'] = '; '.join(filter(None, ['modified the input matrix in place '
-                                                         '(work on a copy: a = a.clone())', row['why']]))
-                    a = before
-                if progress and first_call*(repeat + warmup) > 2:
-                    _progress(f'{label:<20} {case_name:<22} timing {warmup} warmup + {repeat} runs, '
-                              f'about {first_call*(repeat + warmup):.0f} s (fewer: --repeat 1) ...')
-                timing = benchmark(lambda: fn(a, k), device, repeat, warmup)
-                row.update(status='done', time_median_ms=timing['wall_ms']['median'],
-                           time_mad_ms=timing['wall_ms']['mad'],
-                           device_time_median_ms=(timing['device_event_ms'] or {}).get('median'),
-                           gpu_peak_increment_bytes=timing['memory']['allocator_peak_increment_bytes'])
-            except Exception as exc:  # A failing case must not hide the other results.
-                row['error'] = f'{type(exc).__name__}: {exc}'
-            if progress:
-                _progress('')
-            rows.append(row)
-            if verbose:
-                print(_line(row))
+                    _progress('')
+                rows.append(row)
+                if verbose:
+                    print(_line(row))
+    finally:
+        torch.backends.cuda.matmul.allow_tf32 = prev_tf32
     return rows
 
 

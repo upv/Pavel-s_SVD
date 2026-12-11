@@ -156,19 +156,31 @@ class Standalone(unittest.TestCase):
         self.assertTrue(bool(torch.isfinite(c).all()))
 
     def test_cans_remez_schedule(self):
-        from svdbench.standalone.solvers import remez
+        from svdbench.standalone.solvers import kovarik_formula, remez
         p, e = remez(0.1, 1.0, 3)                       # optimal odd cubic for f == 1 on [0.1, 1]
         x = torch.linspace(0.1, 1.0, 2001, dtype=torch.float64)
         err = (sum(p[k] * x ** k for k in range(len(p))) - 1).abs()
         self.assertTrue(0 < e < 1)
         self.assertAlmostEqual(float(err.max()), e, delta=1e-9)
         self.assertEqual(float(p[0::2].abs().max()), 0.)
+        k5 = kovarik_formula(5)
+        self.assertEqual(k5.dtype, torch.float64)
+        np.testing.assert_allclose(k5.numpy(), [0., 15 / 8, 0., -10 / 8, 0., 3 / 8], atol=1e-15)
+        k9 = kovarik_formula(9)
+        self.assertEqual(k9.dtype, torch.float64)
+        self.assertAlmostEqual(float(k9.sum()), 1.0, places=14)
         a = tensor(np.random.default_rng(4).normal(size=(40, 25)))
         lower = float(torch.linalg.svdvals(a)[-1] / torch.linalg.norm(a)) * 0.9
         plain = svd(a, 'polar_cans', return_info=True)[3]['polar_iterations']
         u, s, vh, info = svd(a, 'polar_cans', cans_bounds=(lower, 1.0), return_info=True)
         self.assertLess(info['polar_iterations'], plain)
         self.assertLess(error(a, (u * s) @ vh), 1e-12)
+        for order in (5, 7, 9):
+            u, s, vh = svd(a, 'polar_cans', cans_order=order)
+            self.assertLess(error(a, (u * s) @ vh), 1e-12, f'cans_order={order}')
+        for order in (2, 5, 7):
+            u, s, vh = svd(a, 'polar_cans', cans_order=order, cans_bounds=(lower, 1.0))
+            self.assertLess(error(a, (u * s) @ vh), 1e-12, f'cans_order={order} with bounds')
 
     def test_no_vendor_factorizations_and_immutable_input(self):
         forbidden = ['svd', 'svdvals', 'qr', 'eigh', 'eig', 'eigvalsh', 'cholesky', 'solve', 'inv']
