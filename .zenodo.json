@@ -1,0 +1,30 @@
+{
+  "creators": [
+    {
+      "name": "Uydanov, Pavel",
+      "orcid": "0009-0008-0633-9570"
+    }
+  ],
+  "access_right": "open",
+  "license": "apache-2.0",
+  "upload_type": "software",
+  "language": "eng",
+  "communities": [
+    {
+      "identifier": "wireless-intelligence-lab"
+    }
+  ],
+  "title": "SVD Lab: reproducible singular value decomposition experiments",
+  "description": "Research software and benchmarks for evaluating singular value decomposition algorithms across CPU and GPU platforms. Provides a common test interface, matrix corpora, accuracy and orthogonality checks, timing measurements, implementation examples, and experimental results. See repository documentation for configurations, supported backends and limitations.",
+  "keywords": [
+    "singular value decomposition",
+    "matrix factorization",
+    "numerical linear algebra",
+    "benchmarking",
+    "GPU computing",
+    "CUDA",
+    "PyTorch",
+    "numerical accuracy",
+    "research software"
+  ]
+}
