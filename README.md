@@ -1,5 +1,9 @@
 # SVD Lab — write an SVD, run it, see its accuracy and speed
 
+**Archived software release:** [v0.3.0 on GitHub](https://github.com/upv/Pavel-s_SVD/releases/tag/v0.3.0) · [DOI: 10.5281/zenodo.25297972](https://doi.org/10.5281/zenodo.25297972) · [Pavel's SDR Lab — research website](https://upv.github.io/Pavel-s_SDR/) · [Zenodo research collection](https://zenodo.org/communities/wireless-intelligence-lab/).
+
+Please cite the archive DOI when using this version.
+
 Write a singular value decomposition, or one step of an existing one, in Python, C++ or
 CUDA. One command builds it, runs it on a fixed set of test matrices on CPU or GPU and
 reports reconstruction, orthogonality and singular-value errors against an FP64
