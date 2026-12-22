@@ -30,10 +30,8 @@ print(run.stage_statistics())
 ```
 
 Larger local demonstrations are in `laboratory_runs/rtx4000-jacobi` (375 events),
-`rtx4000-parts`, `rtx4000-study`, and `specimens` (11 prepared cases). The RTX PRO 4000 server's
-copies remain under `/srv/svdlab/laboratory_runs/` except the
-specimen collection, which was generated locally. These working folders are
-ignored by Git. The source snapshots in the committed example represent the
+`rtx4000-parts`, `rtx4000-study`, and `specimens` (11 prepared cases). These working
+folders are ignored by Git. The source snapshots in the committed example represent the
 program at measurement time, before the later convenience stage-summary method
 and specimen collection were added; they are intentionally preserved unchanged.
 

@@ -9,7 +9,6 @@ import secrets
 import subprocess
 import sys
 import threading
-import time
 from urllib.parse import urlparse
 import uuid
 import numpy as np

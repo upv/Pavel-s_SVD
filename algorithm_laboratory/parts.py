@@ -1,7 +1,6 @@
 """A bench for individual operations. Edit OPERATIONS without writing a full SVD."""
 import argparse
 from pathlib import Path
-import numpy as np
 import torch
 from threadpoolctl import threadpool_limits
 from svdbench.laboratory import MatrixCase, Trace, benchmark, orthogonality, Run

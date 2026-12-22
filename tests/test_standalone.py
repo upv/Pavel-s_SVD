@@ -8,8 +8,7 @@ import numpy as np
 import scipy.linalg
 import torch
 from svdbench.standalone import svd, ALGORITHMS
-from svdbench.standalone import primitives as P
-from svdbench.standalone.iterative import DenseOperator, lanczos_svd, rank_one_update, append_columns
+from svdbench.standalone.iterative import lanczos_svd, rank_one_update, append_columns
 from svdbench.standalone.tensors import tucker, tucker_reconstruct, tensor_train, tensor_train_reconstruct
 from svdbench.matrices import make_matrix
 

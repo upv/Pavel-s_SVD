@@ -43,6 +43,8 @@ reviewed quickly; large mixed ones wait.
 ```bash
 python -m svdlab check path/to/your_svd.py --quick        # if you wrote or changed an SVD
 python -m svdlab check path/to/your_svd.py --compare torch
+python -m pip install -e ".[lint]"                         # once, for the linter CI runs
+ruff check .
 python -m unittest discover -s tests -v                    # the full suite, as in CI
 python -m unittest tests.test_standalone -v                # just one file, while iterating
 SVD_TEST_DEVICE=cuda python -m unittest discover -s tests  # on a GPU machine

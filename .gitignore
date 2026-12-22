@@ -10,6 +10,7 @@ build/
 experiments/
 laboratory_runs/
 .ipynb_checkpoints/
+.ruff_cache/
 .vs/
 .vscode/
 .idea/
