@@ -93,6 +93,11 @@ The repository also holds the research behind SVD Lab: benchmark results on CPU 
 the larger-workload suite, the interactive playground and the algorithm laboratory. You do
 not need any of it to write and check an SVD. See [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
+## License
+
+Apache-2.0. See [LICENSE](LICENSE). Cite the archived release with [CITATION.cff](CITATION.cff)
+and the DOI above.
+
 ## Author and contact
 
 [Pavel Uydanov](https://github.com/upv) ·

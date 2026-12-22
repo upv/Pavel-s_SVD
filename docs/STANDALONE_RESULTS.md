@@ -6,9 +6,9 @@ package uses tensor arithmetic and GEMM; it does not call vendor factorizations.
 implementation details, API, qualifications and rerun commands are in
 [STANDALONE.md](STANDALONE.md).
 
-The work is deployed at `/srv/svdlab`. The pre-existing
-`/srv/gpubench` project was not changed. The CPU/GPU corpus, raw records, source snapshot,
-test logs, review CSVs, telemetry and plot are also saved in the local project.
+The CPU/GPU corpus, raw records, source snapshot, test logs, review CSVs, telemetry
+and plot are saved in this repository. The earlier internal GPU benchmark project
+was left unchanged.
 
 ## What was measured
 

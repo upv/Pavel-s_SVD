@@ -1,14 +1,12 @@
 """Laboratory data integrity, instrumentation neutrality and numerical contracts."""
-import json
 import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 import numpy as np
 import torch
 from svdbench.laboratory import MatrixCase, Trace, NullTrace, Run, accuracy, benchmark, describe, basis_quality, residual_arrays, check_accuracy
-from algorithm_laboratory.algorithms import randomized, jacobi, orthogonalize
+from algorithm_laboratory.algorithms import randomized, jacobi
 from algorithm_laboratory.my_algorithm import solve as mine
 from algorithm_laboratory.power import summarize_power
 

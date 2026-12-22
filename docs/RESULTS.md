@@ -150,7 +150,7 @@ unknown except for the independent C++ query above.
 
 ## Earlier internal work reviewed
 
-The existing `/srv/gpubench` project has NumPy algorithm reconstructions, direct CUDA
+An earlier internal GPU benchmark project has NumPy algorithm reconstructions, direct CUDA
 bindings, vendor-free prototypes, Triton kernels and tensor unfolding experiments. Its
 Git HEAD was `d2225b8830a6ae437d9e38933f7079fd4a83bda4`, with existing uncommitted changes.
 It was not modified. [Inspected binding snapshot](../references/cusolver_direct.py).

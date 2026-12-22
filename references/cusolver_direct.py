@@ -58,7 +58,7 @@ def _find_lib():
         cands += glob.glob(os.path.join(sp, "nvidia", "cu13", "lib", "libcusolver.so*"))
     cands += glob.glob(os.path.join(os.path.dirname(torch.__file__), "lib", "libcusolver.so*"))
     for v in ("11", "12", "10", ""):
-        name = ctypes.util.find_library(f"cusolver") if v == "" else f"libcusolver.so.{v}"
+        name = ctypes.util.find_library("cusolver") if v == "" else f"libcusolver.so.{v}"
         if name:
             cands.append(name)
     for c in cands:

@@ -1,5 +1,4 @@
 import unittest
-import numpy as np
 import torch
 from svdbench.broad import factory, grade
 from svdbench.cli import to_host
