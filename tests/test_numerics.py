@@ -34,11 +34,12 @@ class NumericalContract(unittest.TestCase):
         metric = validate(a, out, reference(a))["worst"]
         self.assertEqual(out[0].shape, (100, 5))
         # Squaring the condition number in the Gram matrix costs a few digits against
-        # the QR-based sketch, which reaches 1e-12 on this input.
-        self.assertLess(metric["reconstruction_relative_fro"], 1e-10)
-        self.assertLess(metric["orthogonality_u_fro_over_sqrt_cols"], 1e-10)
+        # the QR-based sketch. Local float64 runs land near 1e-12; GitHub x86 CPU
+        # BLAS has reached 1.2e-10 on the same input, so keep a 1e-9 gate.
+        self.assertLess(metric["reconstruction_relative_fro"], 1e-9)
+        self.assertLess(metric["orthogonality_u_fro_over_sqrt_cols"], 1e-9)
         baseline = self.solve(a, dict(name="randomized", **spec))
-        np.testing.assert_allclose(out[1], baseline[1], rtol=1e-10)
+        np.testing.assert_allclose(out[1], baseline[1], rtol=1e-9)
 
     def test_randomized_cholqr_handles_ill_conditioning_and_batches(self):
         for spec in (dict(m=80, n=40, family="geometric", condition=1e12, dtype="float64"),
