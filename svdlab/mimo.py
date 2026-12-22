@@ -196,7 +196,7 @@ def _line(r):
         return f"{r['method']:<14} {r['case']:<20} ERROR {r['error']}"
     p = PERCENTILE
     return (f"{r['method']:<14} {r['case']:<20} {'ok  ' if r['ok'] else 'FAIL'} "
-            f"loss p{p} {r[f'capacity_loss_db_p{p}']:.4f} dB (max {r[f'capacity_loss_db_max']:.4f})  "
+            f"loss p{p} {r[f'capacity_loss_db_p{p}']:.4f} dB (max {r['capacity_loss_db_max']:.4f})  "
             f"angle p{p} {r[f'angle_deg_p{p}']:.3f}°  σ err p{p} {r[f'sigma_err_db_p{p}']:.4f} dB  "
             + (f"board {r['board_us_per_matrix']:.1f} µs/matrix ({r['board']})" if 'board_us_per_matrix' in r
                else f"host {r['host_us_per_matrix']:.1f} µs/matrix"))

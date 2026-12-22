@@ -2,7 +2,6 @@
 
     python gen_tb.py [count]        # from this directory; needs NumPy, g++ and the ap_fixed headers
 """
-import ctypes
 import importlib.util
 import sys
 from pathlib import Path

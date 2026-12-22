@@ -6,7 +6,6 @@ Writes *.png charts, report.html and report.pdf into the same directory. The PDF
 with headless Chromium, found via $CHROME, then chromium / chromium-browser / google-chrome.
 """
 import html, json, math, os, shutil, subprocess, sys
-from collections import defaultdict
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
