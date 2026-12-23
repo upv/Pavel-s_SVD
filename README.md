@@ -85,6 +85,7 @@ not found, no build tools, `--device cuda` without a GPU), so the command works 
 | `svdbench/standalone/` | The 17 repository SVD implementations and their primitives, which `svdlab.blocks` exposes |
 | `algorithm_laboratory/` | A separate tool, not needed for `svdlab`: step-by-step tracing of one algorithm (checkpoints, intermediate arrays, parameter studies). The `mine` and `lab.*` methods in `svdlab list` come from here |
 | `svdbench/playground/` | Web playground for interactive comparisons |
+| `svdlab/mimo.py`, `svdlab/fixedpoint.py`, `fpga/` | 5G channel batches with precoding metrics, and the fixed-point model of the FPGA SVD kernel ([docs/FPGA.md](docs/FPGA.md)) |
 | `svdbench/`, `configs/`, `tools/`, `results/`, `docs/` | Research benchmark harness, saved measurements and reports |
 
 ## Research and benchmarks
@@ -92,6 +93,13 @@ not found, no build tools, `--device cuda` without a GPU), so the command works 
 The repository also holds the research behind SVD Lab: benchmark results on CPU and GPU,
 the larger-workload suite, the interactive playground and the algorithm laboratory. You do
 not need any of it to write and check an SVD. See [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+
+Ascend 310B notes and the matmul-only `randomized_cholqr` path are in [docs/ASCEND.md](docs/ASCEND.md).
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE). Cite the archived release with [CITATION.cff](CITATION.cff)
+and the DOI above.
 
 ## Author and contact
 

@@ -9,8 +9,7 @@ can still use the framework's BLAS backend. It is not an implementation of PyTor
 
 The production code is in `svdbench/standalone/` and does not import the earlier internal
 project. NumPy/SciPy are used outside it for input generation and independent validation.
-There are no compiled extensions to build. The existing `/srv/gpubench` project is unchanged.
-The new deployment is `/srv/svdlab`.
+There are no compiled extensions to build.
 
 ## Implementations
 
@@ -109,22 +108,19 @@ X_approx = tensor_train_reconstruct(cores)
 
 ## Reproducing the RTX PRO 4000 server run
 
-The existing Python environment supplies the runtime. Nothing needs to be installed globally:
+Install from the repository root, then run the same commands on a CUDA machine:
 
 ```bash
-cd /srv/svdlab
-export PYTHONPATH=/srv/svd-research/vendor
-PY=/srv/gpubench/.venv/bin/python
-
-SVD_TEST_DEVICE=cuda "$PY" -m unittest discover -s tests -v
-"$PY" tools/run_monitored.py --telemetry results/my-telemetry.csv \
+python -m pip install -e .
+SVD_TEST_DEVICE=cuda python -m unittest discover -s tests -v
+python tools/run_monitored.py --telemetry results/my-telemetry.csv \
   --config configs/standalone.json --device cuda:0 \
   --output results/my-matrix-run.jsonl --corpus corpus/standalone \
   --warmup 1 --repeat 3 --end-to-end
-"$PY" -m svdbench --config configs/standalone_scale.json --device cuda:0 \
+python -m svdbench --config configs/standalone_scale.json --device cuda:0 \
   --output results/my-scale-run.jsonl --corpus corpus/standalone \
   --warmup 1 --repeat 3
-"$PY" tools/benchmark_standalone_apps.py --device cuda:0 \
+python tools/benchmark_standalone_apps.py --device cuda:0 \
   --output results/my-app-run.jsonl --repeat 3
 ```
 
@@ -179,8 +175,8 @@ Python-to-CUDA/HIP/Ascend C translator or tested native ports.
 
 ## Provenance
 
-`primitives.py` started from a file from an earlier internal project,
-`/srv/gpubench/gpubench/custom/linalg.py`, read on 11 October 2026. Changes include reduced
+`primitives.py` started from a file from an earlier internal GPU benchmark project,
+read on 11 October 2026. Changes include reduced
 Householder accumulation to avoid an m-by-m temporary, dtype-safe denominators, a singleton
 QR-solver path, zero-shift initialization, explicit iteration failure, stable hypot-based
 rotations, numerical-null detection, basis completion, and corrected Jacobi stopping tests.

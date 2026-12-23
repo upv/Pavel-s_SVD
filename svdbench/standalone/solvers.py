@@ -8,7 +8,7 @@ ALGORITHMS = (
     'bidiag_qr', 'bidiag_dc', 'jacobi', 'block_jacobi', 'qr', 'tsqr',
     'gram_jacobi', 'gram_dc', 'polar_qdwh', 'polar_newton_schulz',
     'polar_halley', 'polar_polynomial', 'randomized', 'subspace', 'block_krylov', 'lanczos',
-    'polar_cans',
+    'polar_cans', 'polar_ifns',
 )
 
 
@@ -129,42 +129,59 @@ def _polar(a, stats, opts, method):
     lower = opts.get('lower_bound', P._eps(a.dtype))
     if not 0 < lower <= 1:
         raise ValueError('lower_bound must be in (0,1]')
-    max_iter = opts.get('max_iter', 120 if method in ('polar_newton_schulz', 'polar_polynomial', 'polar_cans') else 40)
+    max_iter = opts.get(
+        'max_iter',
+        120 if method in ('polar_newton_schulz', 'polar_polynomial', 'polar_cans', 'polar_ifns') else 40,
+    )
     converged = False
     use_remez = bool(opts.get('cans_bounds'))
     cans_bounds = opts.get('cans_bounds') or (tol, 1+tol)
+    cans_order = opts.get('cans_order') or 3
+    fixed_cans = (kovarik_formula(cans_order)[1::2]
+                  if method == 'polar_cans' and not use_remez and cans_order != 2 else None)
     for it in range(max_iter):
         g = x.mH @ x
         if method == 'polar_newton_schulz':
             xn = 0.5 * x @ (3 * ident - g)
         elif method == 'polar_polynomial':
             xn = x @ (15 * ident - 10 * g + 3 * (g @ g)) / 8
+        elif method == 'polar_ifns':
+            if it == 0:
+                order = opts.get('ifns_order', opts.get('IFNS_order', 5))
+                if not isinstance(order, int) or order < 0:
+                    raise ValueError('ifns_order must be a non-negative integer')
+                xn = ifns_step(x, g, ident, order)
+            else:
+                xn = 0.5 * x @ (3 * ident - g)
         elif method == 'polar_cans':
-            order = opts.get('cans_order') or 3
             A, B = cans_bounds
-            C = torch.zeros(order, dtype=torch.float64)
-            if order == 2:
+            if cans_order == 2:
+                C = torch.zeros(2, dtype=torch.float64)
                 C[0] = 2*(A ** 2 + A*B + B ** 2) / \
                     (2 * ((A ** 2 + A*B + B ** 2)/3) ** 1.5 + A**2 * B + A*B**2)
                 C[1] = - 2 / (2 * ((A ** 2 + A*B + B ** 2)/3) ** 1.5 + A**2 * B + A*B**2)
                 e = (2 * ((A ** 2 + A*B + B ** 2)/3) ** 1.5 - A**2 * B - A*B**2) / \
                     (2 * ((A ** 2 + A*B + B ** 2)/3) ** 1.5 + A**2 * B + A*B**2)
             elif use_remez:
-                c_all, e = remez(A, B, order)
+                c_all, e = remez(A, B, cans_order)
                 C = c_all[1::2]
             else:
                 # Without spectrum bounds the fixed Kovarik polynomial (Newton-Schulz for order 3)
                 # is used; a Remez schedule built for the worst-case lower bound is slower.
-                C, e = kovarik_formula(order)[1::2], 0.
+                C, e = fixed_cans, 0.
             # p maps [A, B] into [1-e, 1+e]; the image of A keeps the lower bound positive when
             # rounding makes e slightly larger than 1 on a nearly singular start.
-            image_of_a = sum(float(C[j]) * A ** (2 * j + 1) for j in range(len(C)))
+            coeffs = C.tolist()
+            image_of_a = sum(c * A ** (2 * j + 1) for j, c in enumerate(coeffs))
             cans_bounds = (max(1 - float(e), image_of_a), 1 + float(e))
-            xn = C[0] * x
-            gg = g
-            for i in range(1, C.shape[0]):
-                xn += C[i] * x @ gg
-                gg = gg @ g
+            if len(coeffs) == 1:
+                xn = coeffs[0] * x
+            else:
+                # Horner evaluation of sum_j C[j] g^j avoids redundant X @ g^j products.
+                poly = coeffs[-1] * g + coeffs[-2] * ident
+                for c in reversed(coeffs[:-2]):
+                    poly = poly @ g + c * ident
+                xn = x @ poly
         else:
             if method == 'polar_halley':
                 aa, bb, cc = 3., 1., 3.
@@ -422,28 +439,19 @@ def remez(A, B, degree):
     return p, newe
 
 
-def c_n_k(n, k):
-    s = 1
-    for i in range(n - k + 1, n + 1):
-        s *= i
-    for i in range(1, k + 1):
-        s /= i
-    return s
-
-
 def kovarik_formula(degree):
     # generates polynomial of specified degree from the paper
     # Zdislav Kovarik, "SOME ITERATIVE METHODS FOR IMPROVING ORTHONORMALITY", 1970
-    p = torch.zeros(degree + 1)
-    p[1] += 1
-    a = 1
+    p = torch.zeros(degree + 1, dtype=torch.float64)
+    p[1] += 1.0
+    a = 1.0
     for i in range(1, (degree + 1) // 2):
         for j in range(2 * (i - 1) + 1, 2 * i + 1):
             a *= j / 2
         a /= i ** 2
         sign = 1
         for k in range(0, i + 1):
-            p[2 * k + 1] += a * sign * c_n_k(i, k)
+            p[2 * k + 1] += a * sign * math.comb(i, k)
             sign *= -1
     return p
 
@@ -475,3 +483,22 @@ def poly_roots(coeffs):
     if torch.isnan(z).any() or torch.isinf(z).any():
         raise RuntimeError('Error in polyroot evaluation')
     return z
+
+
+def ifns_step(x, g, ident, order):
+    """Apply the L2-optimal odd polynomial of degree 2*order + 1 on [0, 1] via Legendre recurrence.
+
+    Evaluating the truncated Legendre series of sign(x) directly avoids the ill-conditioned
+    monomial inversion of the odd-power Gram matrix while computing the exact same polynomial.
+    """
+    q_prev = ident
+    r_prev = ident
+    weight = 0.5
+    poly = 1.5 * r_prev
+    for k in range(1, order + 1):
+        q_curr = ((4 * k - 1) * (g @ r_prev) - (2 * k - 1) * q_prev) / (2 * k)
+        r_curr = ((4 * k + 1) * q_curr - 2 * k * r_prev) / (2 * k + 1)
+        weight *= -(2 * k - 1) / (2 * (k + 1))
+        poly = poly + (4 * k + 3) * weight * r_curr
+        q_prev, r_prev = q_curr, r_curr
+    return x @ poly
