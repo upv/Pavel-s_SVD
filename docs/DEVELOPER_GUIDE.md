@@ -82,7 +82,7 @@ implementations (no vendor factorization), run on CPU and GPU, real and complex:
 | `solve_lower(l, b)`, `solve_upper(u, b)` | Triangular solves |
 | `random_sketch(a, columns, seed)` | Gaussian test matrix for randomized methods |
 | `complete_basis(q, size)` | Extends orthonormal columns |
-| `svd(a, algorithm, rank)` | Any of the 17 repository SVDs (`blocks.ALGORITHMS`) |
+| `svd(a, algorithm, rank)` | Any of the 18 repository SVDs (`blocks.ALGORITHMS`) |
 | `torch_svd(a, rank)` | Library SVD |
 
 `svdlab.recipes` assembles them into complete SVDs. Every step is a keyword argument:

@@ -2,7 +2,8 @@
 
 Goal: a batched SVD kernel in the programmable logic of a Zynq-7020 (the ZYNQ MINI board,
 XC7Z020-1CLG400) for 5G eigen-beamforming, checked by the same svdlab harness as the CPU and
-GPU methods. Plan: [Тестирование SVD на Zynq-7020](https://claude.ai/artifact/AqVkSWZWxAko2EU8ZTbeUe).
+GPU methods. The teaching exercise for a real 2×2 reference and input quantization is
+[tutorial 6](tutorials/06-zynq-svd.md).
 
 | Level | What runs | What it checks | Status |
 | --- | --- | --- | --- |

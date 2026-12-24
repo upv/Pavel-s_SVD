@@ -112,7 +112,7 @@ of.
 | `docs/tutorials/`, `notebooks/` | These tutorials and the notebooks that go with them | **yes** |
 | `docs/DEVELOPER_GUIDE.md` | One-page reference: every option, every block, troubleshooting | **yes**, once you know the basics |
 | `tests/` | Unit tests (`python -m unittest discover -s tests`) | only if you change `svdlab` |
-| `svdbench/standalone/` | The 17 SVD implementations and the primitives that `svdlab.blocks` exposes | only to read how a block works |
+| `svdbench/standalone/` | The 18 SVD implementations and the primitives that `svdlab.blocks` exposes | only to read how a block works |
 | `algorithm_laboratory/` | A separate tool (not part of `svdlab`) to trace the inside of one algorithm iteration by iteration. The `mine` and `lab.*` names in `svdlab list` come from it | later, see [the laboratory](../ALGORITHM_LABORATORY.md) |
 | `svdbench/` (rest), `configs/`, `corpus/`, `results/`, `tools/`, `references/`, `deploy/` | Benchmark harness, saved measurements, reports, deployment of the web playground | no |
 | `docs/` (other files) | Research reports and benchmark results | no |

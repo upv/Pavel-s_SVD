@@ -10,6 +10,8 @@ authors:
 repository-code: "https://github.com/upv/Pavel-s_SVD"
 url: "https://github.com/upv/Pavel-s_SVD"
 license: "Apache-2.0"
+version: "0.4.0"
+date-released: "2026-12-24"
 keywords:
   - "singular value decomposition"
   - "matrix factorization"
