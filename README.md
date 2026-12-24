@@ -1,8 +1,10 @@
 # SVD Lab — write an SVD, run it, see its accuracy and speed
 
-**Archived software release:** [v0.3.0 on GitHub](https://github.com/upv/Pavel-s_SVD/releases/tag/v0.3.0) · [DOI: 10.5281/zenodo.25297972](https://doi.org/10.5281/zenodo.25297972) · [Pavel Uydanov](https://upv.github.io/) · [Pavel's SDR Lab — research website](https://upv.github.io/Pavel-s_SDR/) · [Zenodo research collection](https://zenodo.org/communities/wireless-intelligence-lab/).
+**Product name:** SVD Lab. GitHub repository: `upv/Pavel-s_SVD`. Python package: `svd-research-bench`.
 
-Please cite the archive DOI when using this version.
+**Current tree:** version 0.4.0 on `main`. **Archived software release:** [v0.3.0 on GitHub](https://github.com/upv/Pavel-s_SVD/releases/tag/v0.3.0) · [DOI: 10.5281/zenodo.25297972](https://doi.org/10.5281/zenodo.25297972) · [Pavel Uydanov](https://upv.github.io/) · [Pavel's SDR Lab — research website](https://upv.github.io/Pavel-s_SDR/) · [Zenodo research collection](https://zenodo.org/communities/wireless-intelligence-lab/).
+
+Please cite the archive DOI when using the published snapshot. `main` is ahead of that archive: it adds `polar_ifns`, the Ascend `randomized_cholqr` path, the FPGA/MIMO model, and the matrix-type benchmark.
 
 Write a singular value decomposition, or one step of an existing one, in Python, C++ or
 CUDA. One command builds it, runs it on a fixed set of test matrices on CPU or GPU and
@@ -82,7 +84,7 @@ not found, no build tools, `--device cuda` without a GPU), so the command works 
 | `examples/` | Templates to copy |
 | `docs/tutorials/`, `notebooks/` | Step-by-step tutorials for new developers and the matching notebooks |
 | `tests/` | `python -m unittest discover -s tests` (`SVD_TEST_DEVICE=cuda` for the GPU) |
-| `svdbench/standalone/` | The 17 repository SVD implementations and their primitives, which `svdlab.blocks` exposes |
+| `svdbench/standalone/` | The 18 repository SVD implementations and their primitives, which `svdlab.blocks` exposes |
 | `algorithm_laboratory/` | A separate tool, not needed for `svdlab`: step-by-step tracing of one algorithm (checkpoints, intermediate arrays, parameter studies). The `mine` and `lab.*` methods in `svdlab list` come from here |
 | `svdbench/playground/` | Web playground for interactive comparisons |
 | `svdlab/mimo.py`, `svdlab/fixedpoint.py`, `fpga/` | 5G channel batches with precoding metrics, and the fixed-point model of the FPGA SVD kernel ([docs/FPGA.md](docs/FPGA.md)) |
@@ -108,3 +110,10 @@ and the DOI above.
 
 Related work: [WirelessNN](https://github.com/upv/WirelessNN), a 5G NR uplink
 receiver and channel-estimation research simulator.
+
+## Zynq-7020 SVD development
+
+The host CORDIC model, MIMO workload and board runner are in [docs/FPGA.md](docs/FPGA.md).
+The first teaching exercise, a real 2×2 SVD with input quantization, is
+[docs/tutorials/06-zynq-svd.md](docs/tutorials/06-zynq-svd.md). RTL, synthesis and board
+validation remain later stages.

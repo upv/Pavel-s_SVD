@@ -34,10 +34,12 @@ without a GPU. When PyTorch sees an NVIDIA (CUDA) or AMD (ROCm) GPU, they use it
 | 3 | [Build an SVD from blocks and recipes](03-blocks-and-recipes.md) | [03_blocks_and_recipes.ipynb](../../notebooks/03_blocks_and_recipes.ipynb) | 20 min | replace one step (QR, bidiagonal SVD, ...) of a ready algorithm |
 | 4 | [C++ and CUDA](04-native-cpp-cuda.md) | [04_native_cpp_cuda.ipynb](../../notebooks/04_native_cpp_cuda.ipynb) | 15 min | compile one `.cpp` or `.cu` file and check it like Python code |
 | 5 | [Read the metrics and test your own matrices](05-metrics-and-matrices.md) | [05_metrics_and_matrices.ipynb](../../notebooks/05_metrics_and_matrices.ipynb) | 20 min | understand every number, use your own matrices, save results, check the GPU |
+| 6 | [Build toward an SVD accelerator on Zynq-7020](06-zynq-svd.md) | | 20 min | run the 2×2 reference and separate quantization error from solver error |
 
 Read 0 and 1 first. After that, choose by what you want to do: 2 to write a whole
 algorithm, 3 to improve one step, 4 for C++ or CUDA. Tutorial 5 is the reference for
-reading results; come back to it whenever a number is unclear.
+reading results; come back to it whenever a number is unclear. Tutorial 6 is optional
+and is the teaching path toward the FPGA work in [docs/FPGA.md](../FPGA.md).
 
 ## What you need
 
@@ -64,3 +66,5 @@ so it also works from VS Code or PyCharm, as long as the selected Python environ
   block, exit codes, troubleshooting).
 - [Algorithm laboratory](../ALGORITHM_LABORATORY.md): trace what happens inside an
   algorithm, iteration by iteration.
+- [Zynq-7020 SVD development](06-zynq-svd.md): the 2×2 reference and input-quantization
+  exercise. The CORDIC model and MIMO workload are in [docs/FPGA.md](../FPGA.md).

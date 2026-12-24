@@ -50,6 +50,11 @@ python -m unittest tests.test_standalone -v                # just one file, whil
 SVD_TEST_DEVICE=cuda python -m unittest discover -s tests  # on a GPU machine
 ```
 
+GitHub Actions currently runs the CPU suite only: the hosted runners have no CUDA
+device, and this repository has no self-hosted GPU runner. On a GPU machine, run the
+CUDA command above before opening a pull request that touches kernels, scorecard GPU
+paths, or native examples.
+
 Rules that the tests enforce:
 
 - **`svdbench/standalone/` uses no library factorizations.** Code there may use only

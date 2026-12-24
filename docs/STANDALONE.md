@@ -31,6 +31,8 @@ There are no compiled extensions to build.
 | `subspace` | The same stabilized block iteration with optional previous right basis | Shared numerical kernel is intentional; `initial_basis` enables a real warm start |
 | `block_krylov` | Concatenated block Krylov range, double projection, Householder reorthogonalization, projected solve | More storage and passes than a single-block range finder |
 | `lanczos` / `lanczos_svd` | Golub–Kahan bidiagonalization, full double reorthogonalization, breakdown restart, projected standalone solve | Callback API supports sparse/matrix-free operators; partial results need residual checks |
+| `polar_cans` | Polar iteration with a Kovarik or Remez polynomial, Hermitian Jacobi finish | Default uses the fixed Kovarik schedule; optional spectrum bounds enable Remez |
+| `polar_ifns` | One L2-optimal odd Legendre polynomial step, then Newton–Schulz refinement, Hermitian Jacobi finish | First step uses `ifns_order` (default 5); later steps are Newton–Schulz |
 | `rank_one_update` | Augmented left/right spaces and small-core SVD for A+xy* | Updates the matrix represented by the supplied factors; old truncation error cannot be recovered |
 | `append_columns` | Residual column space plus small-core SVD | Handles one or several appended columns |
 | `tucker` | HOSVD or sequentially truncated HOSVD | Reports unfolding shapes, bytes and storage sharing |
