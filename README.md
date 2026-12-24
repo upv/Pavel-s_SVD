@@ -2,9 +2,9 @@
 
 **Product name:** SVD Lab. GitHub repository: `upv/Pavel-s_SVD`. Python package: `svd-research-bench`.
 
-**Current tree:** version 0.4.0 on `main`. **Archived software release:** [v0.3.0 on GitHub](https://github.com/upv/Pavel-s_SVD/releases/tag/v0.3.0) · [DOI: 10.5281/zenodo.25297972](https://doi.org/10.5281/zenodo.25297972) · [Pavel Uydanov](https://upv.github.io/) · [Pavel's SDR Lab — research website](https://upv.github.io/Pavel-s_SDR/) · [Zenodo research collection](https://zenodo.org/communities/wireless-intelligence-lab/).
+**Archived software release:** [v0.4.0 on GitHub](https://github.com/upv/Pavel-s_SVD/releases/tag/v0.4.0) · [DOI: 10.5281/zenodo.25590171](https://doi.org/10.5281/zenodo.25590171) · [Pavel Uydanov](https://upv.github.io/) · [Pavel's SDR Lab — research website](https://upv.github.io/Pavel-s_SDR/) · [Zenodo research collection](https://zenodo.org/communities/wireless-intelligence-lab/).
 
-Please cite the archive DOI when using the published snapshot. `main` is ahead of that archive: it adds `polar_ifns`, the Ascend `randomized_cholqr` path, the FPGA/MIMO model, and the matrix-type benchmark.
+Please cite the archive DOI when using this version. The concept DOI [10.5281/zenodo.25297971](https://doi.org/10.5281/zenodo.25297971) always resolves to the latest SVD Lab archive.
 
 Write a singular value decomposition, or one step of an existing one, in Python, C++ or
 CUDA. One command builds it, runs it on a fixed set of test matrices on CPU or GPU and
